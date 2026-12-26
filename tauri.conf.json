@@ -1,0 +1,44 @@
+{
+  "productName": "Echo",
+  "identifier": "dev.echo.agent.preview",
+  "version": "0.4.0",
+  "build": {
+    "frontendDist": "ui"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Echo · 回声",
+        "width": 1350,
+        "height": 812,
+        "minWidth": 820,
+        "minHeight": 610,
+        "center": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 15,
+          "y": 12
+        },
+        "dragDropEnabled": false
+      }
+    ],
+    "withGlobalTauri": true,
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'",
+      "capabilities": [
+        {
+          "identifier": "workspace",
+          "windows": [
+            "main"
+          ],
+          "permissions": [
+            "core:window:allow-start-dragging",
+            "core:window:allow-toggle-maximize"
+          ]
+        }
+      ]
+    }
+  }
+}

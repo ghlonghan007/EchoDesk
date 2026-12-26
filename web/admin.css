@@ -1,0 +1,37 @@
+body{font-size:14px;background:#fff;user-select:text}
+#app{height:100dvh}
+.admin-frame aside{background:#f7f8f9;width:225px;padding:23px 13px 15px;gap:6px}
+.brand{display:flex;align-items:center;gap:9px;font-size:22px;font-weight:680;letter-spacing:-.6px;padding:0 11px 22px}
+.label{font-size:13px;color:#84888d;margin:0 10px 6px}
+.admin-frame .nav{padding:10px 12px;gap:10px;color:#595e63;border-radius:8px}
+.admin-frame .nav.active{background:#e9ebee;color:#111;font-weight:600}
+.count{font-size:12px;padding:1px 6px;background:#faedd9;color:#915b0b;border-radius:6px}
+.linkstate{padding:13px 10px 4px;border-top:1px solid #e3e4e5;font-size:13px}
+.linkstate b{font-weight:500}
+.linkstate b:before{content:"";display:inline-block;width:7px;height:7px;background:#22966a;border-radius:100%;margin-right:7px}
+.linkstate b.off:before{background:#999}
+.linkstate small{display:block;margin-top:5px;color:#888;font-family:ui-monospace,monospace}
+.page{padding:clamp(20px,4vw,58px);max-width:1200px}
+.page h1{font-size:24px}
+.stats{margin:26px 0;gap:18px}
+.stat{padding:17px 22px;gap:8px;color:#686e75}
+.stat b{font-size:28px;color:#16191b}
+.stat .amber{color:#aa6315}
+.stat.active{background:#fbfbfb;border-color:#aeb4bb}
+.sheet>.bar,.log{padding:17px 20px}
+.record{padding:16px 20px;grid-template-columns:2fr 1.1fr 1fr .55fr}
+.record.head{padding:10px 20px}
+.record small{margin-top:4px}
+.status{justify-self:start;font-size:13px;padding:3px 9px;border-radius:7px;background:#eff0f1}
+.status.green{background:#ecf7f0}.status.amber{background:#fff2dd}.status.red{background:#ffeaea}
+.record .end{font-size:13px;color:#455f7d}
+.sheet .search{background:white}
+.meta,small{font-size:13px}.meta{line-height:1.8}
+.device-sheet{padding:8px 22px 20px}.machine{margin:15px 0}
+.modalbody{padding:22px}.modalfoot .btn{padding:7px 13px}
+@media(max-width:840px){
+ .admin-frame{flex-direction:column}.admin-frame aside{width:100%;padding:8px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:3px}
+ .admin-frame .nav{width:auto;padding:8px}.label,.linkstate,.brand{display:none}
+ .admin-frame .nav .grow{flex:auto}.page{padding:16px}.stats{gap:7px;margin:16px 0}.stat{padding:10px}.stat b{font-size:23px}.record,.record.head{grid-template-columns:minmax(0,1fr) auto auto;padding:12px;gap:10px}.record>:nth-child(2){display:none}.sheet .search{width:140px}
+}
+@media(max-width:530px){.admin-frame .nav svg,.stat svg{display:none}.admin-frame .nav{font-size:13px;padding:6px}.page h1{font-size:20px}.sheet>.bar{padding:12px}.page{padding:12px}.stat{font-size:13px}}
