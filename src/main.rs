@@ -1,4 +1,6 @@
+mod browser_automation;
 mod engine;
+mod preview;
 mod service;
 
 use engine::{now, EXAMPLES};
@@ -6,18 +8,18 @@ use http_body_util::{BodyExt, Full, Limited};
 use hyper::{body::Bytes, client::conn::http1, Request};
 use hyper_util::rt::TokioIo;
 use serde_json::{json, Value};
-use service::{ADDRESS, ORIGIN};
+use service::{address, origin};
 use std::{
     fs,
     io::Write,
     process::{Command, Stdio},
     time::Duration,
 };
-use tauri::Manager;
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 async fn call(payload: Value) -> Result<Value, String> {
     let request = async {
-        let stream = tokio::net::TcpStream::connect(ADDRESS)
+        let stream = tokio::net::TcpStream::connect(address())
             .await
             .map_err(|_| "本机服务未启动")?;
         let (mut sender, conn) = http1::handshake(TokioIo::new(stream))
@@ -32,7 +34,7 @@ async fn call(payload: Value) -> Result<Value, String> {
             Request::post("/desktop/api")
         };
         let request = builder
-            .header("Host", ADDRESS)
+            .header("Host", address())
             .header("Content-Type", "application/json")
             .header("X-Echo-Local", "1")
             .header("Connection", "close")
@@ -68,7 +70,10 @@ async fn ensure_service() -> Result<(), String> {
         return if ok(&v) {
             Ok(())
         } else {
-            Err("17873 端口已被另一服务占用".into())
+            Err(format!(
+                "{} 已被占用，请关闭旧版 Echo 和本机服务，或用独立模式启动",
+                address()
+            ))
         };
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -88,7 +93,10 @@ async fn ensure_service() -> Result<(), String> {
             return Ok(());
         }
     }
-    Err("Echo 本机服务启动失败，请检查 17873 端口及任务文件".into())
+    Err(format!(
+        "Echo 本机服务启动失败，请检查 {} 及任务文件",
+        address()
+    ))
 }
 #[tauri::command]
 async fn bootstrap() -> Result<Value, String> {
@@ -116,8 +124,8 @@ async fn switch_window(admin: bool, id: Option<u64>) -> Result<(), String> {
     }
     ensure_service().await?;
     let url = match id {
-        Some(id) => format!("{ORIGIN}/#review={id}"),
-        None => format!("{ORIGIN}/"),
+        Some(id) => format!("{}/#review={id}", origin()),
+        None => format!("{}/", origin()),
     };
     let status = Command::new("/usr/bin/open")
         .arg(&url)
@@ -129,6 +137,120 @@ async fn switch_window(admin: bool, id: Option<u64>) -> Result<(), String> {
         Err(format!("请用浏览器打开 {url}"))
     }
 }
+#[tauri::command]
+async fn open_browser_window(window: tauri::WebviewWindow, url: String) -> Result<(), String> {
+    if !matches!(window.label(), "main" | "execution") {
+        return Err("请从 Echo 打开网页".into());
+    }
+    let app = window.app_handle().clone();
+    let url = if url.trim().is_empty() {
+        format!("{}/sales", origin())
+    } else {
+        url
+    };
+    let parsed =
+        tauri::Url::parse(url.trim()).map_err(|_| "请输入完整的 http 或 https 地址".to_string())?;
+    if !matches!(parsed.scheme(), "http" | "https")
+        || parsed.host_str().is_none()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+    {
+        return Err("仅支持不含账号密码的 http 或 https 地址".into());
+    }
+    if let Some(window) = app.get_webview_window("shared-browser") {
+        window.state::<preview::Sharing>().stop();
+        window.navigate(parsed).map_err(|e| e.to_string())?;
+        window.unminimize().map_err(|e| e.to_string())?;
+        window.show().map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())?;
+    } else {
+        let browser_app = app.clone();
+        WebviewWindowBuilder::new(&app, "shared-browser", WebviewUrl::External(parsed))
+            .title("Echo · 可共享浏览器")
+            .on_navigation(move |url| {
+                browser_app
+                    .state::<preview::Sharing>()
+                    .check_origin(&url.origin().ascii_serialization());
+                matches!(url.scheme(), "http" | "https")
+                    && url.username().is_empty()
+                    && url.password().is_none()
+            })
+            .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+            .position(34., 80.)
+            .inner_size(786.0, 505.0)
+            .min_inner_size(360.0, 260.0)
+            .build()
+            .map_err(|e| e.to_string())?;
+    }
+    if window.label() == "execution" {
+        window.set_focus().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn open_execution_window(
+    window: tauri::WebviewWindow,
+    id: Option<u64>,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("请从 Echo 主窗口打开".into());
+    }
+    let app = window.app_handle().clone();
+    if let Some(window) = app.get_webview_window("execution") {
+        window.unminimize().map_err(|e| e.to_string())?;
+        window.show().map_err(|e| e.to_string())?;
+        window
+            .eval(format!("window.selectTask?.({})", id.unwrap_or_default()))
+            .map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    if let Some(id) = id {
+        let board = call(json!({"cmd":"monitor_snapshot"})).await?;
+        if !board["board"]["tasks"]
+            .as_array()
+            .is_some_and(|tasks| tasks.iter().any(|task| task["id"].as_u64() == Some(id)))
+        {
+            return Err("任务不存在".into());
+        }
+    }
+    let id = id.unwrap_or_default();
+    let (x, y) = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .map(|monitor| {
+            let area = monitor.work_area();
+            let scale = monitor.scale_factor();
+            (
+                (area.position.x as f64 + area.size.width as f64) / scale - 590.,
+                (area.position.y as f64 + area.size.height as f64) / scale - 505.,
+            )
+        })
+        .unwrap_or((640., 180.));
+    WebviewWindowBuilder::new(
+        &app,
+        "execution",
+        WebviewUrl::App(format!("execution.html?id={id}").into()),
+    )
+    .title("Echo · 自动化小窗")
+    .inner_size(566., 464.)
+    .title_bar_style(tauri::TitleBarStyle::Overlay)
+    .hidden_title(true)
+    .position(x, y)
+    .min_inner_size(430., 352.)
+    .always_on_top(true)
+    .build()
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+async fn monitor_snapshot() -> Result<Value, String> {
+    call(json!({"cmd":"monitor_snapshot"})).await
+}
+
 #[tauri::command]
 async fn export_document(app: tauri::AppHandle, id: u64) -> Result<String, String> {
     let dir = app.path().download_dir().map_err(|e| e.to_string())?;
@@ -177,7 +299,14 @@ fn main() {
         }
     }
     tauri::Builder::default()
+        .manage(preview::Sharing::default())
+        .manage(browser_automation::BrowserAutomation::default())
         .on_window_event(|w, event| {
+            if matches!(w.label(), "execution" | "shared-browser")
+                && matches!(event, tauri::WindowEvent::Destroyed)
+            {
+                w.state::<preview::Sharing>().stop();
+            }
             if w.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
                 w.app_handle().exit(0)
             }
@@ -187,7 +316,15 @@ fn main() {
             snapshot,
             change,
             switch_window,
-            export_document
+            export_document,
+            open_browser_window,
+            open_execution_window,
+            monitor_snapshot,
+            preview::browser_frame,
+            preview::share_browser,
+            browser_automation::browser_action,
+            browser_automation::focus_browser,
+            browser_automation::browser_location
         ])
         .run(tauri::generate_context!())
         .expect("无法启动 Echo");

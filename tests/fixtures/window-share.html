@@ -1,0 +1,5 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Echo 窗口共享测试</title><h1>本机窗口共享测试</h1><p>仅用于检查选择的窗口画面，不向网络发送视频。</p><button id="share">选择窗口</button><button id="stop">停止共享</button><p id="status">尚未共享</p><video id="preview" autoplay muted playsinline style="width:640px;max-width:100%"></video><script>
+let stream;
+document.querySelector('#share').onclick=async()=>{try{stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});document.querySelector('#preview').srcObject=stream;document.querySelector('#status').textContent='正在共享窗口';stream.getVideoTracks()[0].onended=()=>{document.querySelector('#status').textContent='共享已停止'}}catch(e){document.querySelector('#status').textContent=e.name+': '+e.message}};
+document.querySelector('#stop').onclick=()=>{stream?.getTracks().forEach(track=>track.stop());document.querySelector('#status').textContent='共享已停止'};
+</script></html>

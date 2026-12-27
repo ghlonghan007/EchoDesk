@@ -1,7 +1,7 @@
 {
   "productName": "Echo",
   "identifier": "dev.echo.agent.preview",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "build": {
     "frontendDist": "ui"
   },
@@ -26,12 +26,13 @@
     ],
     "withGlobalTauri": true,
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'",
+      "csp": "default-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'",
       "capabilities": [
         {
           "identifier": "workspace",
           "windows": [
-            "main"
+            "main",
+            "execution"
           ],
           "permissions": [
             "core:window:allow-start-dragging",

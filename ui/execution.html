@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Echo · 自动化小窗</title><link rel="stylesheet" href="execution.css">
+<body>
+<header data-tauri-drag-region>
+  <b data-tauri-drag-region>Echo</b><i></i><span id="state" role="status" data-tauri-drag-region>正在连接</span>
+  <button id="share" disabled title="在本机默认浏览器打开只读观看页">共享画面</button>
+  <button id="settings" aria-label="设置步骤和演示任务" title="设置步骤和演示任务">•••</button>
+</header>
+<main>
+  <section class="address"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+    <span id="browserAddress">独立浏览器</span><button id="changePage">更换网页</button>
+  </section>
+  <div id="screen">
+    <img id="preview" alt="可共享浏览器实时画面" hidden>
+    <div id="empty"><p id="hint">正在连接独立浏览器…</p><button id="sample">打开销售示例</button></div>
+  </div>
+  <div class="progress"><div id="browserBar"></div></div>
+</main>
+<footer>
+  <div class="info"><h1 id="job">浏览器自动化</h1><div id="browserStep" role="status">等待开始</div></div>
+  <button id="start" disabled>开始执行</button><button id="pause" hidden>暂停</button>
+  <button id="takeover" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M7 12V6a1.5 1.5 0 0 1 3 0v4-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6c-4 0-5-2-10-8-1-2 1-4 4-1Z"/></svg>接管</button>
+</footer>
+<dialog id="editor">
+  <nav><button id="browserTab" class="selected">浏览器自动化</button><button id="demoTab">演示任务</button><button class="close" aria-label="关闭设置">×</button></nav>
+  <section id="browserPanel">
+    <label for="steps">每行一个步骤，点击可能提交网页数据</label>
+    <textarea id="steps" spellcheck="false" maxlength="8192">highlight body</textarea>
+    <small>highlight 选择器　 click 选择器　 fill 选择器 | 文本　 wait 毫秒</small>
+    <p id="validation" role="alert"></p>
+    <div class="actions"><button id="resetSteps">恢复默认</button><button id="apply" class="primary">应用步骤</button></div>
+  </section>
+  <section id="demoPanel" hidden>
+    <h1 id="title"></h1><div class="progress"><div id="bar"></div></div><div id="step"></div>
+    <p id="message"></p><div class="actions"><button id="stop" disabled>停止任务</button><button id="replay" disabled>重播</button></div>
+    <small>此处仅同步工作区演示任务。</small>
+  </section>
+</dialog>
+<dialog id="source">
+  <nav><b>更换网页</b><button class="close" aria-label="关闭">×</button></nav>
+  <section><label for="url">网页地址</label><input type="url" id="url" placeholder="https://">
+  <p id="urlError" role="alert"></p><div class="actions"><button id="useSample">销售示例</button><button id="navigate" class="primary">打开网页</button></div></section>
+</dialog>
+<script src="execution.js"></script></body></html>

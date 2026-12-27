@@ -17,11 +17,11 @@ const pets=[
 ]
 function pet(n){return `<svg viewBox="0 0 38 38" class="pet" aria-hidden="true"><rect width="38" height="38" fill="${['#b5dbf5','#c0dfff','#aed7f4','#b7e2d7'][n]}"/><g stroke="#38322f" stroke-width="1.2" stroke-linejoin="round">${pets[n]}</g><g fill="#262727"><ellipse cx="14" cy="21" rx="1.4" ry="2"/><ellipse cx="25" cy="21" rx="1.4" ry="2"/></g><path d="M17 24q2 3 4 0" fill="none" stroke="#3b3331" stroke-width="1.4" stroke-linecap="round"/><path d="M8 25h3m17 0h3" stroke="#e78f7c" stroke-width="2" stroke-linecap="round"/></svg>`}
 const bots=['项目助理','文件整理员','调研助手','会议助手']
-let left=true,right=innerWidth>=1050,panel=0,foldBots=false,foldProjects=false,openFolders=new Set(['reports']),folded=new Set(),searchFiles=false,fileQuery='',tabs=['new'],active='',trail=[],point=-1,drafts={},auto=true
+let left=true,right=innerWidth>=1050,panel=0,openFolders=new Set(['reports']),searchFiles=false,fileQuery='',tabs=['new'],active='',trail=[],point=-1,drafts={},auto=true
 const getTask=id=>tasks.find(t=>t.id===Number(id))
 const botIndex=t=>[0,1,2,0,3][t.k]
 const token=t=>String(t.id)
-const isFile=k=>k.startsWith('doc')||k==='readme'||k==='history'
+const isFile=k=>k.startsWith('doc')||k==='readme'||['history','plaza','agents','records'].includes(k)
 function selectTab(key,remember=true){
  key=String(key)
  if(active){drafts[active]=[draft,mode,auto]}
@@ -35,28 +35,27 @@ function selectTab(key,remember=true){
 function tabName(key){
  if(key==='new')return 'Echo Chat'
  if(key==='readme')return 'README.md'
- if(key==='history')return '所有任务'
+ if(key==='history')return 'Tasks'
+ if(key==='plaza')return 'Agent 广场'
+ if(key==='agents')return 'Agent'
+ if(key==='records')return '执行记录'
  const t=getTask(key.replace('doc',''));return t?(key.startsWith('doc')?t.doc+'.md':t.title):'任务'
 }
 function tabBar(){
  return `<div class="top tabs" data-tauri-drag-region>${!left?ib('left','panel','展开左侧边栏'):''}<div class="tablist">${tabs.map(k=>`<div class="tab ${k===active?'selected':''}" data-tab="${k}" draggable="true"><button class="label" title="${tabName(k)}" data-a="tab:${k}">${k==='new'?I('spark',14):isFile(k)?I(k==='history'?'list':'file',14):glyph}<span class="cut">${tabName(k)}</span></button>${ib('closeTab:'+k,'x','关闭 '+tabName(k),false,13)}</div>`).join('')}</div>${ib('new','plus','新标签页 ⌘T',false,17)}<div class="grow" data-tauri-drag-region></div>${ib('more','more','工作区选项',false,18)}${right?'':ib('right','panel','展开右侧边栏')}</div>`
 }
 function leftPane(){
- const botRows=bots.map((name,n)=>{
-   const group=tasks.filter(t=>botIndex(t)===n),t=group[0],key='bot'+n
-   const list=group.map((item,i)=>`<button class="home ${active===token(item)?'active':''}" data-a="open:${item.id}" title="${item.title}">${I(i?'chat':'home',13)}<span class="cut grow">${i?item.title:'主聊天'}</span>${wait(item)?'<i class="dot waiting"></i>':''}<small>${item.time}</small></button>`).join('')
-   return `<button class="bot" aria-expanded="${!folded.has(key)}" data-a="fold:${key}">${pet(n)}<span class="grow"><span class="bar">${name}<small>${t.time}</small></span><span class="cut">${esc(t.sum)}</span></span></button>${folded.has(key)?'':list}`
- }).join('')
- const project=(name,code,rows)=>`<button class="project" data-a="fold:${code}" aria-expanded="${!folded.has(code)}"><span class="initials ${code==='DT'?'sage':''}">${code}</span>${name}</button>${folded.has(code)?'':rows.map(([label,k],idx)=>{
-   const t=tasks.find(x=>x.k===k)
-   return `<button class="branch ${cur===t.id?'active':''}" data-a="open:${t.id}" title="${t.title}"><span class="cut">${label}</span>${idx?'':I('home',12)}<span class="grow"></span>${wait(t)?'<i class="dot waiting"></i>':I(run(t)?'pulse':'moon',13)}<small>${t.time}</small></button>`
- }).join('')}`
- return `<aside class="left col"><div class="top" data-tauri-drag-region><span class="product" data-tauri-drag-region>Echo</span>${ib('left','panel','收起左侧边栏 ⌘B')}<div class="grow" data-tauri-drag-region></div><button class="ib" data-a="back" title="后退" ${point<1?'disabled':''}>${I('back',14)}</button><button class="ib" data-a="forward" title="前进" ${point+1>=trail.length?'disabled':''}>${I('next',14)}</button></div>
- <button class="lookup" data-a="search">${I('search',16)}搜索<span class="grow"></span><small>⌘ K</small></button>
- <div class="group"><button data-a="foldBots">Bots ${foldBots?I('right',12):''}</button>${ib('search','search','搜索会话')}${ib('skills','plus','从技能新建会话')}</div><div class="scroll bots ${foldBots?'fold':''}">${botRows}</div>
- <div class="section-break" data-resize="bots"></div><div class="group"><button data-a="foldProjects">项目 ${foldProjects?I('right',12):''}</button>${ib('admin','bell','管理后台与审批')}${ib('new','plus','新建任务')}</div>
- <div class="scroll projects">${foldProjects?'':project('echo-agent','EA',[['main',0],['docs / meetings',4],['research',2]])+project('data-tools','DT',[['main',1],['quarterly-report',3]])}</div>
- <div class="resizer" data-resize="left"></div></aside>`
+ return `<aside class="left col"><div class="top" data-tauri-drag-region><span class="product" data-tauri-drag-region>Echo</span>${ib('left','panel','收起左侧边栏 ⌘B')}<div class="grow"></div></div>
+ <button class="lookup" data-a="search">${I('search',16)}搜索任务<span class="grow"></span><small>⌘ K</small></button>
+ <div class="side-nav"><div class="row-heading">工作空间</div>
+ ${nav('tab:plaza','grid','Agent 广场',active==='plaza')}
+ ${nav('tab:agents','skill','Agent',active==='agents')}
+ ${nav('history','checklist','Tasks',active==='history')}
+ ${nav('tab:records','clock','执行记录',active==='records')}
+ <div class="row-heading">执行窗口</div>
+ ${nav('browser','desk','浏览器小窗')}
+ ${nav('execution','pulse','自动化小窗')}
+ </div><div class="grow"></div><div class="side-note">当前工作区使用演示任务</div><div class="resizer" data-resize="left"></div></aside>`
 }
 function fileLine(t){return `<div class="change"><div class="bar"><span>1 个已生成的文件　<span class="added">+${saveText(t).trim().split('\n').length}</span></span>${ib('download:'+t.id,'download','下载文档',false,14)}</div>
  <button class="fileline" data-a="doc:${t.id}">${I('file',15)}<span class="cut">${t.doc}.md</span><small>${folderFor(t)}/</small><span class="added">+${saveText(t).trim().split('\n').length}</span>${I('right',14)}</button></div>`}
@@ -90,6 +89,9 @@ function branchName(){return ['main','main','research','quarterly-report','docs/
 const folderFor=t=>['reports','downloads','research','reports','meetings'][t.k]
 function documentPane(){
  const t=current()
+ if(active==='plaza')return `<section class="doc scroll"><article><h1>Agent 广场</h1><p class="meta">按组织和部门发现可用 Agent · 以下为演示数据</p><h3>项目组</h3>${[0,2].map(n=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',bots[n])).join('')}<h3>运营组</h3>${[1,3].map(n=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',bots[n])).join('')}</article></section>`
+ if(active==='agents')return `<section class="doc scroll"><article><h1>Agent</h1><p class="meta">工作区中的演示 Agent</p>${bots.map((name,n)=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',name)).join('')}</article></section>`
+ if(active==='records')return `<section class="doc scroll"><article><h1>执行记录</h1><p class="meta">本机演示任务的操作记录</p>${logs.map(([time,name,msg,id])=>`<button class="lineitem" ${id?`data-a="open:${id}"`:"disabled"}><small>${esc(time)}</small><span>${esc(name)} · ${esc(msg)}</span></button>`).join('')}</article></section>`
  if(active==='history')return `<section class="doc scroll"><article><h1>所有任务</h1><div class="meta">共 ${tasks.length} 条 · ${count()} 条待审批</div>${tasks.map(x=>`<button class="lineitem" data-a="open:${x.id}">${I(icons[x.m],15)}<span class="grow cut">${x.title} <small>#${x.id} · ${x.time}</small></span>${status(x)}</button>`).join('')}</article></section>`
  if(active==='readme')return `<section class="doc scroll"><article><h1>Echo 工作区</h1><p>这是本机演示工作区。左侧切换对话，右侧查看示例文件和执行记录。管理后台通过本机浏览器打开。点击输入框的加号选择示例，按回车执行。</p><h3>常用快捷键</h3><p>⌘ K　搜索任务<br>⌘ T　打开新会话<br>⌘ B　切换左栏<br>⌘ ⇧ E　打开文件树<br>⌘ ⇧ G　查看文件变化</p><h3>演示范围</h3><p>项目与文件树使用示例数据，不会扫描真实仓库。Rust 会保存任务记录，导出文档时才会向下载目录写入文件。云端、模型和审批为模拟。</p></article></section>`
  return `<section class="doc scroll"><article><div class="bar"><small>${folderFor(t)} / ${t.doc}.md</small>${button('download:'+t.id,'download','下载文档','btn','下载')}</div><h1>${t.doc}</h1>${t.s>=3?doc(t):'<p>正在等待任务生成文档。</p>'}<br><button class="link" data-a="open:${t.id}">返回任务</button></article></section>`
@@ -123,18 +125,18 @@ function rightPane(){
 }
 function footer(){
  const t=current()
- return `<footer><button data-a="panel:3">${I('pulse',14)} ${t?state(t)[0]:'就绪'} ${t?`<span class="pbar">${steps(t).map((_,i)=>`<i class="${i>=t.s?'todo':''}"></i>`).join('')}</span>${t.s}/${end(t)} 步`:''}</button><button data-a="toggle" title="模拟本机上下线"><span class="dot ${online?'':'offline'}"></span>本地 ${online?'在线':'离线'}</button><button data-a="panel:1">${I('cloud',14)}云端模拟</button><span class="grow"></span>${ib('history','list','任务历史')}${ib('skills','skill','技能库')}<button data-a="admin">${I('shield',14)} 管理后台 ${mark()}</button></footer>`
+ return `<footer><button data-a="panel:3">${I('pulse',14)} ${t?state(t)[0]:'就绪'} ${t?`<span class="pbar">${steps(t).map((_,i)=>`<i class="${i>=t.s?'todo':''}"></i>`).join('')}</span>${t.s}/${end(t)} 步`:''}</button><button data-a="toggle" title="模拟本机上下线"><span class="dot ${online?'':'offline'}"></span>本地 ${online?'在线':'离线'}</button><button data-a="panel:1">${I('cloud',14)}云端模拟</button><span class="grow"></span><button data-a="browser">${I('desk',14)} 浏览器小窗</button><button data-a="execution">${I('pulse',14)} 自动化小窗</button>${ib('history','list','任务历史')}${ib('skills','skill','技能库')}<button data-a="admin">${I('shield',14)} 管理后台 ${mark()}</button></footer>`
 }
 function administration(){
  return `<div class="admin-frame"><aside><h3>Echo　管理后台</h3>${nav('all','grid','任务总览',filter==='all'||filter==='done')}${nav('wait','shield','审批中心',filter==='wait',mark())}${nav('devices','desk','设备管理',filter==='devices')}${nav('logs','log','操作日志',filter==='logs')}<div class="grow"></div>${nav('reset','reset','重置演示')}</aside>${backend()}</div>`
 }
 function render(){
  const prev=document.activeElement, focus=prev?.id,pos=prev?.selectionStart
- const scrolls=['.bots','.projects','.thread','.doc','.right .scroll','.admin'].map(sel=>[sel,$(sel)?.scrollTop||0])
+ const scrolls=['.thread','.doc','.right .scroll','.admin'].map(sel=>[sel,$(sel)?.scrollTop||0])
  const q=$('.admin .search')?.value
  if(admin)$('#app').innerHTML=administration()
  else{
-   const valid=k=>['new','history','readme'].includes(k)||getTask(k.replace('doc',''))
+   const valid=k=>['new','history','readme','plaza','agents','records'].includes(k)||getTask(k.replace('doc',''))
    tabs=tabs.filter(valid)
    if(!valid(active)){
      trail=trail.filter(valid);point=trail.length-1
@@ -143,7 +145,6 @@ function render(){
    $('#app').innerHTML=`<div class="workspace ${left?'':'no-left'} ${right?'':'no-right'}">${leftPane()}${center()}${rightPane()}</div>${footer()}`
    const tab=$('.tab.selected')
    if(tab)tab.scrollIntoView({block:'nearest',inline:'nearest'})
-   if(botSize&&$('.bots:not(.fold)'))$('.bots').style.height=botSize+'px'
  }
  for(const [sel,y] of scrolls){const el=$(sel);if(el)el.scrollTop=y}
  if(q&&$('.admin .search')){const f=$('.admin .search');f.value=q;find(f);if(prev?.matches('.admin .search'))f.focus()}
@@ -193,7 +194,6 @@ function jump(k,remember=true){
 function resetUI(){
  menu=draft='';cur=tasks[0].id;mode=0;auto=true;active='';tabs=['new'];trail=[];point=-1;drafts={};panel=0;filter='all';render()
 }
-let botSize=0
 function sizePane(key,value){
  const limit=key==='left'?Math.min(400,innerWidth-(right?$('.right').offsetWidth:0)-380):Math.min(560,innerWidth-(left?$('.left').offsetWidth:0)-380)
  document.documentElement.style.setProperty('--'+key,Math.max(210,Math.min(value,limit))+'px')
@@ -202,11 +202,9 @@ document.addEventListener('pointerdown',e=>{
  const key=e.target.dataset.resize
  if(!key)return
  e.preventDefault()
- const origin=key==='bots'?$('.bots').getBoundingClientRect().top:0
  e.target.classList.add('resizing')
  const move=ev=>{
-   if(key==='bots'){botSize=Math.max(90,Math.min(innerHeight-270,ev.clientY-origin));$('.bots').style.height=botSize+'px'}
-   else sizePane(key,key==='left'?ev.clientX:innerWidth-ev.clientX)
+   sizePane(key,key==='left'?ev.clientX:innerWidth-ev.clientX)
  }
  function finish(){e.target.classList.remove('resizing');window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',finish);window.removeEventListener('blur',finish)}
  window.addEventListener('pointermove',move);window.addEventListener('pointerup',finish);window.addEventListener('blur',finish)
@@ -254,17 +252,21 @@ async function act(action){
  try{await perform(action)}catch(e){notify(String(e))}finally{writing=false}
 }
 async function perform(action){
+ const browserUrl=$('#browserUrl')?.value
  const [a,id]=action.split(':'),i=Number(id),old=menu,t=['review','approve','reject','detail','doc','open','download'].includes(a)&&id?getTask(i):current()
  if(modal.open)modal.close()
  menu='';$('.chooser')?.remove()
  switch(a){
+ case 'browser':popup('浏览器小窗','<p>输入网址或留空体验销售示例。浏览器和置顶画中画将同时打开。</p><input id="browserUrl" class="browser-url" type="url" placeholder="https://…" aria-label="网页地址"><div class="modalfoot row"><button class="btn primary" data-a="openBrowser">打开浏览器</button></div>');return
+ case 'openBrowser':
+   await invoke('open_browser_window',{url:browserUrl||''})
+   await invoke('open_execution_window',{id:t?.id??null})
+   return
+ case 'execution':await invoke('open_execution_window',{id:t?.id??null});return
  case 'dismiss':return
  case 'left':left=!left;if(innerWidth<1010&&left)right=false;break
  case 'right':right=!right;if(innerWidth<1010&&right)left=false;break
  case 'panel':panel=i;right=true;if(innerWidth<1010)left=false;break
- case 'foldBots':foldBots=!foldBots;break
- case 'foldProjects':foldProjects=!foldProjects;break
- case 'fold':folded.has(id)?folded.delete(id):folded.add(id);break
  case 'folder':openFolders.has(id)?openFolders.delete(id):openFolders.add(id);break
  case 'foldFiles':openFolders.clear();searchFiles=false;fileQuery='';break
  case 'refresh':revision=0;notify('正在同步本地任务');break
@@ -285,7 +287,7 @@ async function perform(action){
  case 'bottom':$('.thread').scrollTop=$('.thread').scrollHeight;return
  case 'reuse':draft=t.p;render();$('#prompt').focus();return
  case 'search':
-   popup('搜索会话和文件','<input id="taskSearch" class="search" placeholder="输入 Bot、项目、文件或任务名称">'+tasks.map(x=>`<div class="item" data-query="${esc(bots[botIndex(x)]+' '+x.doc+'.md '+x.p+' '+([1,3].includes(x.k)?'data-tools':'echo-agent'))}">${nav('open:'+x.id,icons[x.m],x.title,false,status(x))}</div>`).join('')+'<div class="task-empty hide">没有匹配的任务</div>')
+   popup('搜索会话和文件','<input id="taskSearch" class="search" placeholder="输入 Agent、文件或任务名称">'+tasks.map(x=>`<div class="item" data-query="${esc(bots[botIndex(x)]+' '+x.doc+'.md '+x.p+' '+([1,3].includes(x.k)?'data-tools':'echo-agent'))}">${nav('open:'+x.id,icons[x.m],x.title,false,status(x))}</div>`).join('')+'<div class="task-empty hide">没有匹配的任务</div>')
    $('#taskSearch').focus();return
  case 'more':popup('工作区选项',nav('new','plus','新建会话')+nav('search','search','搜索任务')+nav('history','clock','所有任务')+nav('skills','skill','技能库')+nav('admin','shield','管理后台',false,mark())+nav('tab:readme','file','使用说明')+nav('reset','reset','重置演示'));return
  case 'skills':popup('技能库',samplesList());return

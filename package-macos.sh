@@ -17,8 +17,8 @@ cat > "$contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleExecutable</key><string>echo-desktop</string>
 <key>CFBundleIconFile</key><string>Echo.icns</string>
-<key>CFBundleShortVersionString</key><string>0.4.0</string>
-<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleShortVersionString</key><string>0.4.1</string>
+<key>CFBundleVersion</key><string>5</string>
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
@@ -48,8 +48,17 @@ perl -e '
 plutil -lint "$contents/Info.plist"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --verbose=2 "$app"
-ditto -c -k --keepParent --norsrc "$app" "target/Echo-macOS-$(uname -m).zip"
+archive="target/Echo-macOS-$(uname -m).zip"
+ditto -c -k --keepParent --norsrc "$app" "$archive"
+verify_dir=$(mktemp -d)
+ditto -x -k "$archive" "$verify_dir"
+codesign --verify --strict --verbose=2 "$verify_dir/Echo.app"
+rm -rf "$verify_dir"
 mkdir -p target/package
 ditto --norsrc --noextattr "$app" target/package/Echo.app
-echo "Signed staging app: $app"
-echo "Ready: target/package/Echo.app"
+echo "Ready: $archive"
+if codesign --verify --strict target/package/Echo.app; then
+  echo "Ready: target/package/Echo.app"
+else
+  echo "Warning: target/package/Echo.app did not pass signature verification; extract the verified zip outside this folder." >&2
+fi

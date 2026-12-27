@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:">
+<title>Echo · 浏览器共享</title>
+<style>
+body{background:#151619;color:white;font:14px system-ui;margin:0;display:grid;grid-template-rows:50px 1fr;height:100vh}
+header{display:flex;align-items:center;gap:16px;padding:0 22px}span{color:#7edec0}
+main{display:grid;place-items:center;min-height:0}img{max-width:100vw;max-height:calc(100vh - 50px)}
+</style>
+<header><b>Echo</b> 浏览器共享 · 只读 <span id="status">连接中</span></header>
+<main><img hidden alt="浏览器实时画面"></main>
+<script>
+const token=location.hash.slice(1),img=document.querySelector('img'),state=document.querySelector('span')
+history.replaceState(null,'','/')
+function clearFrame(){if(img.src)URL.revokeObjectURL(img.src);img.removeAttribute('src');img.hidden=true}
+async function receive(){
+ try{
+  const res=await fetch('/frame',{headers:{'X-Echo-View':token},cache:'no-store',signal:AbortSignal.timeout(4000)})
+  if(!res.ok)throw Error()
+  if(res.status===204){clearFrame();state.textContent='等待画面'}
+  else{
+   const old=img.src
+   img.src=URL.createObjectURL(await res.blob());img.hidden=false
+   if(old)URL.revokeObjectURL(old)
+   state.textContent='正在共享'
+  }
+  setTimeout(receive,220)
+ }catch{clearFrame();state.textContent='共享已结束'}
+}
+if(token)receive();else state.textContent='请从 Echo 重新发起共享'
+</script></html>

@@ -21,7 +21,7 @@ function draw(){
  <div class="brand"><svg viewBox="0 0 30 30" width="27" height="27" fill="none" stroke="#17191a" stroke-linecap="round" stroke-width="3.2"><path d="M3 12v6m6-12v18m6-21v24m6-19v14m6-10v6"/></svg>Echo</div>
  <div class="label">管理后台</div>
  ${Object.entries(pages).map(([k,n],i)=>nav(k,['grid','shield','desk','log'][i],n,filter===k||(filter==='done'&&k==='all'),k==='wait'?mark():'')).join('')}
- <div class="grow"></div><div class="linkstate"><b id="connection"></b><small>127.0.0.1:17873</small></div>
+ <div class="grow"></div><div class="linkstate"><b id="connection"></b><small>${location.host}</small></div>
  </aside>${backend()}</div>`
  $('.admin').scrollTop=y
  if(query&&$('.search')){$('.search').value=query;search(query);if(focused)$('.search').focus()}

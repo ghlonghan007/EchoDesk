@@ -16,8 +16,16 @@ use std::{
     time::Duration,
 };
 
-pub const ADDRESS: &str = "127.0.0.1:17873";
-pub const ORIGIN: &str = "http://127.0.0.1:17873";
+pub fn address() -> &'static str {
+    if std::env::var_os("ECHO_DATA_DIR").is_some() && std::env::var_os("ECHO_ISOLATED").is_some() {
+        "127.0.0.1:17874"
+    } else {
+        "127.0.0.1:17873"
+    }
+}
+pub fn origin() -> String {
+    format!("http://{}", address())
+}
 type Shared = Arc<Mutex<Store>>;
 type Failure = (StatusCode, String);
 fn conflict(s: impl ToString) -> Failure {
@@ -92,11 +100,12 @@ impl Store {
 async fn guard(req: Request, next: Next) -> Response {
     let headers = req.headers();
     let host = headers.get(header::HOST).and_then(|v| v.to_str().ok());
+    let origin_url = origin();
     let origin = headers.get(header::ORIGIN);
     let is_post = req.method() == axum::http::Method::POST;
     let is_private = req.uri().path().starts_with("/desktop/");
-    if host != Some(ADDRESS)
-        || origin.is_some_and(|v| v != ORIGIN)
+    if host != Some(address())
+        || origin.is_some_and(|v| v != origin_url.as_str())
         || (is_private && origin.is_some())
         || (is_post && headers.get("x-echo-local").is_none_or(|v| v != "1"))
         || (is_post && !is_private && origin.is_none())
@@ -139,6 +148,12 @@ async fn api(
                 json!({"board":s.board,"focus":focus,"connected":connected})
             }
         }
+        "monitor_snapshot" if !web => {
+            if let Some(e) = &s.error {
+                return Err(conflict(e));
+            }
+            json!({"board":s.board, "samples":&*EXAMPLES})
+        }
         "change" => {
             let a: Action = serde_json::from_value(v["request"].clone())
                 .map_err(|_| conflict("无效的任务操作"))?;
@@ -179,7 +194,7 @@ async fn api(
     Ok(Json(out))
 }
 pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
-    let listener = tokio::net::TcpListener::bind(ADDRESS).await?;
+    let listener = tokio::net::TcpListener::bind(address()).await?;
     let shared = Arc::new(Mutex::new(Store::load()?));
     let routes = Router::new()
         .route(
@@ -192,6 +207,10 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
                 Json(json!({"service":"echo-local","version":env!("CARGO_PKG_VERSION")}))
             }),
         )
+        .route(
+            "/sales",
+            get(|| async { Html(include_str!("../web/sales.html")) }),
+        )
         .route("/api", post(api))
         .route("/desktop/api", post(api));
     macro_rules! asset {
@@ -200,6 +219,18 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         };
     }
     let routes = routes
+        .route(
+            "/sales.js",
+            asset!(
+                "/sales.js",
+                "text/javascript; charset=utf-8",
+                "../web/sales.js"
+            ),
+        )
+        .route(
+            "/sales.css",
+            asset!("/sales.css", "text/css; charset=utf-8", "../web/sales.css"),
+        )
         .route(
             "/admin.js",
             asset!(
@@ -239,7 +270,7 @@ pub async fn serve() -> Result<(), Box<dyn std::error::Error>> {
         .layer(DefaultBodyLimit::max(16384))
         .layer(middleware::from_fn(guard))
         .with_state(shared.clone());
-    println!("Echo Web · {ORIGIN}/");
+    println!("Echo Web · {}/", origin());
     let clock = async move {
         loop {
             tokio::time::sleep(Duration::from_millis(250)).await;

@@ -9,8 +9,8 @@ import tempfile
 import time
 
 exe = pathlib.Path(__file__).resolve().parents[1] / "target/release/echo-desktop"
-address = ("127.0.0.1", 17873)
-origin = "http://127.0.0.1:17873"
+address = ("127.0.0.1", 17874 if os.getenv("ECHO_ISOLATED") else 17873)
+origin = "http://%s:%d" % address
 
 
 def request(path, data=None, expected=200, **extra):
@@ -34,7 +34,8 @@ def run(directory, restart=False):
     with socket.socket() as s:
         if not s.connect_ex(address):
             raise SystemExit("Close Echo and its local service before running this test.")
-    with subprocess.Popen([exe, "--serve"], env=dict(os.environ, ECHO_DATA_DIR=directory)) as proc:
+    env = dict(os.environ, ECHO_DATA_DIR=directory)
+    with subprocess.Popen([exe, "--serve"], env=env) as proc:
         try:
             for _ in range(60):
                 if proc.poll() is not None:
@@ -51,7 +52,7 @@ def run(directory, restart=False):
             if restart:
                 assert request("/api", snap)["board"]["tasks"][0]["s"] == 4
                 return
-            for path in ("/", "/admin.js", "/client.js", "/admin.css", "/workspace.css"):
+            for path in ("/", "/admin.js", "/client.js", "/admin.css", "/workspace.css", "/sales", "/sales.js", "/sales.css"):
                 assert request(path)
             request("/api", snap, 403, Origin="https://example.org")
             request(client, snap, 403, Origin=origin)
@@ -61,6 +62,10 @@ def run(directory, restart=False):
             assert request("/api", snap)["connected"]
             t = state["tasks"][0]
             request("/api", {"cmd": "focus", "id": t["id"]})
+            monitor = request(client, {"cmd": "monitor_snapshot"})
+            assert monitor["board"]["tasks"][0]["id"] == t["id"]
+            assert monitor["samples"]
+            request("/api", {"cmd": "monitor_snapshot"}, 409)
             assert request(client, dict(snap, revision=state["revision"]))["focus"] == t["id"]
             review = {"cmd": "change", "request": {"action": "review", "id": t["id"],
                       "attempt": t["attempt"], "approve": True}}
@@ -72,7 +77,7 @@ def run(directory, restart=False):
         finally:
             if proc.poll() is None:
                 try:
-                    subprocess.run([exe, "--stop"], check=True, timeout=4)
+                    subprocess.run([exe, "--stop"], env=env, check=True, timeout=4)
                     proc.wait(timeout=3)
                 finally:
                     if proc.poll() is None:
