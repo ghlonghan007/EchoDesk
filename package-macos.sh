@@ -11,7 +11,13 @@ perl -MJSON::PP -MCwd=abs_path -e '
   open my $toml, ">", "target/echo-mcp.toml" or die $!;
   print $toml "[mcp_servers.echo-pip]\ncommand = ",JSON::PP->new->allow_nonref->encode($cmd),"\nargs = [\"--mcp\"]\n";
 '
-stage=$(mktemp -d)
+# File providers may attach Finder metadata to .app directories in Documents,
+# invalidating their signatures even after successful verification. Keep the
+# local runnable build outside that tree. Only the zip and a link live here.
+builds="$HOME/Library/Caches/dev.echo.agent.preview/Builds"
+mkdir -p "$builds"
+stage=$(mktemp -d "$builds/.stage.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
 app="$stage/Echo.app"
 contents="$app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
@@ -59,15 +65,25 @@ codesign --force --sign - --timestamp=none "$app"
 codesign --verify --strict --verbose=2 "$app"
 archive="target/Echo-macOS-$(uname -m).zip"
 ditto -c -k --keepParent --norsrc "$app" "$archive"
-verify_dir=$(mktemp -d)
+verify_dir="$stage/extracted"
 ditto -x -k "$archive" "$verify_dir"
 codesign --verify --strict --verbose=2 "$verify_dir/Echo.app"
-rm -rf "$verify_dir"
-mkdir -p target/package
-ditto --norsrc --noextattr "$app" target/package/Echo.app
-echo "Ready: $archive"
-if codesign --verify --strict target/package/Echo.app; then
-  echo "Ready: target/package/Echo.app"
-else
-  echo "Warning: target/package/Echo.app did not pass signature verification; extract the verified zip outside this folder." >&2
+digest=$(shasum -a 256 "$contents/MacOS/echo-desktop" | cut -d ' ' -f 1)
+local_app="$builds/$digest/Echo.app"
+mkdir -p "$builds/$digest"
+if [[ ! -e "$local_app" ]]; then
+  mv "$verify_dir/Echo.app" "$local_app"
 fi
+codesign --verify --strict "$local_app"
+mkdir -p target/package
+link=target/package/Echo.app
+if [[ -L "$link" ]]; then
+  unlink "$link"
+elif [[ -e "$link" ]]; then
+  # Keep any previous standalone bundle recoverable during the migration.
+  mv "$link" "$(mktemp -d target/package/previous.XXXXXXXX)/Echo.app"
+fi
+ln -s "$local_app" "$link"
+codesign --verify --strict --verbose=2 "$link"
+echo "Ready: $archive"
+echo "Ready: $link"

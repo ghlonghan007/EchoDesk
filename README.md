@@ -1,6 +1,6 @@
 # Echo 0.7.0 · Tauri 工作区与 Web 管理后台
 
-适用于 Apple 芯片 Mac 的本机体验版。解压应用压缩包后打开 Echo.app。客户端会自动启动内置 Rust 服务，无需另装 Node.js、数据库或配置模型密钥。应用采用本机临时签名，未经过 Apple 公证。如 macOS 阻止运行，可以检查源码后在本机重新构建。
+适用于 Apple 芯片 Mac 的本机体验版。将压缩包里的 Echo.app 放入用户的「应用程序」目录（`~/Applications`）后双击打开。客户端会自动启动内置 Rust 服务，无需另装 Node.js、数据库或配置模型密钥。应用采用本机临时签名，未经过 Apple 公证。如 macOS 阻止运行，可以检查源码后在本机重新构建。
 
 ## 共享应用窗口
 
@@ -136,7 +136,7 @@ cargo run --locked --release
 ./package-macos.sh
 ```
 
-已校验的压缩包为 target/Echo-macOS-arm64.zip。请解压到普通本地文件夹后打开 Echo.app。如果工作区所在文件系统自动添加 Finder 属性，target/package/Echo.app 可能无法通过签名校验，应使用压缩包。src/main.rs 负责客户端、服务启动和导出。src/service.rs 提供 Web 管理后台、API 和任务持久化。web/ 是浏览器界面。src/engine.rs 管理任务流转、审批及测试。src/examples.json 包含演示数据。ui/ 包含随可执行文件打包的页面资源。
+已校验的压缩包为 target/Echo-macOS-arm64.zip。请解压到普通本地文件夹后打开 Echo.app。开发版保存在用户本机的构建缓存中，`target/package/Echo.app` 是指向它的链接，可避免同步目录附加 Finder 属性导致签名校验失败。缓存清理后重新运行打包脚本即可。分发时请用 ZIP。src/main.rs 负责客户端、服务启动和导出。src/service.rs 提供 Web 管理后台、API 和任务持久化。web/ 是浏览器界面。src/engine.rs 管理任务流转、审批及测试。src/examples.json 包含演示数据。ui/ 包含随可执行文件打包的页面资源。
 
 如需验证界面状态切换与浏览器步骤解析，可以在项目目录运行 `node tests/workspace.cjs` 和 `node tests/browser_steps.cjs`。该脚本使用模拟窗口和测试数据，运行应用本身不依赖 Node.js。
 
