@@ -36,24 +36,33 @@ pub async fn browser_action(
     }
     let state = window.state::<BrowserAutomation>();
     let _guard = state.0.try_lock().map_err(|_| "已有步骤正在执行")?;
-    let browser = browser(&window)?.ok_or("请先打开浏览器小窗")?;
-    let url = browser.url().map_err(|e| e.to_string())?;
-    if !matches!(url.scheme(), "http" | "https") || url.origin().ascii_serialization() != origin {
-        return Err("网页已切换，请检查后重新开始".into());
+    if window.label() != "execution" {
+        return Err("仅限自动化小窗".into());
     }
     let args = json!({"action":action,"selector":selector,"value":value,"origin":origin});
-    let source = format!("({})({args})", include_str!("action.js"));
-    let (tx, mut rx) = tokio::sync::mpsc::channel(1);
-    browser
-        .eval_with_callback(source, move |raw| {
-            let _ = tx.try_send(raw);
-        })
-        .map_err(|e| e.to_string())?;
-    let result = tokio::time::timeout(Duration::from_secs(5), rx.recv())
-        .await
-        .ok()
-        .flatten()
-        .and_then(|raw| serde_json::from_str::<String>(&raw).ok());
+    let result = if let Some(bridge) = window.state::<crate::chrome::Chrome>().current() {
+        Some(bridge.action(&origin, args).await?)
+    } else {
+        let browser = browser(&window)?.ok_or("请先打开浏览器小窗")?;
+        let url = browser.url().map_err(|e| e.to_string())?;
+        if !matches!(url.scheme(), "http" | "https") || url.origin().ascii_serialization() != origin
+        {
+            return Err("网页已切换，请检查后重新开始".into());
+        }
+
+        let source = format!("({})({args})", include_str!("action.js"));
+        let (tx, mut rx) = tokio::sync::mpsc::channel(1);
+        browser
+            .eval_with_callback(source, move |raw| {
+                let _ = tx.try_send(raw);
+            })
+            .map_err(|e| e.to_string())?;
+        tokio::time::timeout(Duration::from_secs(5), rx.recv())
+            .await
+            .ok()
+            .flatten()
+            .and_then(|raw| serde_json::from_str::<String>(&raw).ok())
+    };
     match result.as_deref() {
         Some("ok") => Ok(()),
         Some("invalid_selector") => Err("CSS 选择器无效".into()),
@@ -67,6 +76,16 @@ pub async fn browser_action(
 
 #[tauri::command]
 pub async fn browser_location(window: WebviewWindow) -> Result<Option<Value>, String> {
+    if window.label() != "execution" {
+        return Err("仅限自动化小窗".into());
+    }
+    if let Some(bridge) = window.state::<crate::chrome::Chrome>().current() {
+        let mut info = bridge.location()?;
+        let sharing = window.state::<crate::preview::Sharing>();
+        sharing.check_origin(info["origin"].as_str().unwrap_or_default());
+        info["sharing"] = json!(sharing.active());
+        return Ok(Some(info));
+    }
     let Some(browser) = browser(&window)? else {
         return Ok(None);
     };
@@ -83,6 +102,18 @@ pub async fn browser_location(window: WebviewWindow) -> Result<Option<Value>, St
 
 #[tauri::command]
 pub async fn focus_browser(window: WebviewWindow) -> Result<(), String> {
+    if window.label() != "execution" {
+        return Err("仅限自动化小窗".into());
+    }
+    if window.state::<crate::chrome::Chrome>().current().is_some() {
+        return std::process::Command::new("/usr/bin/open")
+            .args(["-a", "Google Chrome"])
+            .status()
+            .ok()
+            .filter(|s| s.success())
+            .map(|_| ())
+            .ok_or("无法切换到 Chrome".into());
+    }
     let browser = browser(&window)?.ok_or("请先打开浏览器小窗")?;
     browser.unminimize().map_err(|e| e.to_string())?;
     browser.show().map_err(|e| e.to_string())?;

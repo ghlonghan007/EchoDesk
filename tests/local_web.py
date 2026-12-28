@@ -9,7 +9,7 @@ import tempfile
 import time
 
 exe = pathlib.Path(__file__).resolve().parents[1] / "target/release/echo-desktop"
-address = ("127.0.0.1", 17874 if os.getenv("ECHO_ISOLATED") else 17873)
+address = ("127.0.0.1", 17875 if os.getenv("ECHO_ISOLATED") else 17873)
 origin = "http://%s:%d" % address
 
 

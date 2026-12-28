@@ -25,3 +25,10 @@ textarea,input{display:block;resize:vertical;width:100%;margin:8px 0}textarea{he
 .actions{justify-content:flex-end;margin-top:12px}#demoPanel .progress{margin:16px 0}#demoPanel small{display:block;margin-top:15px}
 [hidden]{display:none!important}
 @media(max-width:490px){header{gap:4px}footer{padding:0 9px;gap:6px}footer button,#takeover{min-width:68px;padding:6px 9px}}
+
+.sources{display:grid;gap:8px;margin:14px 0}
+.sources button{justify-content:space-between;padding:11px 14px;font-weight:550}
+.sources span{font-size:12px;opacity:.75;font-weight:400}
+#empty{max-width:360px;padding:16px;color:#555e65;white-space:pre-line;line-height:1.8}
+#empty button+button{margin-left:6px}
+#endCast,#stopSample{color:#a13f25}

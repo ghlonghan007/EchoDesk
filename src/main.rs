@@ -1,4 +1,5 @@
 mod browser_automation;
+mod chrome;
 mod engine;
 mod preview;
 mod service;
@@ -137,6 +138,19 @@ async fn switch_window(admin: bool, id: Option<u64>) -> Result<(), String> {
         Err(format!("请用浏览器打开 {url}"))
     }
 }
+fn parse_web_url(url: &str) -> Result<tauri::Url, String> {
+    let parsed =
+        tauri::Url::parse(url.trim()).map_err(|_| "请输入完整的 http 或 https 地址".to_string())?;
+    if !matches!(parsed.scheme(), "http" | "https")
+        || parsed.host_str().is_none()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+    {
+        return Err("仅支持不含账号密码的 http 或 https 地址".into());
+    }
+    Ok(parsed)
+}
+
 #[tauri::command]
 async fn open_browser_window(window: tauri::WebviewWindow, url: String) -> Result<(), String> {
     if !matches!(window.label(), "main" | "execution") {
@@ -148,17 +162,10 @@ async fn open_browser_window(window: tauri::WebviewWindow, url: String) -> Resul
     } else {
         url
     };
-    let parsed =
-        tauri::Url::parse(url.trim()).map_err(|_| "请输入完整的 http 或 https 地址".to_string())?;
-    if !matches!(parsed.scheme(), "http" | "https")
-        || parsed.host_str().is_none()
-        || !parsed.username().is_empty()
-        || parsed.password().is_some()
-    {
-        return Err("仅支持不含账号密码的 http 或 https 地址".into());
-    }
+    let parsed = parse_web_url(&url)?;
+    window.state::<chrome::Chrome>().stop();
+    window.state::<preview::Sharing>().stop();
     if let Some(window) = app.get_webview_window("shared-browser") {
-        window.state::<preview::Sharing>().stop();
         window.navigate(parsed).map_err(|e| e.to_string())?;
         window.unminimize().map_err(|e| e.to_string())?;
         window.show().map_err(|e| e.to_string())?;
@@ -168,9 +175,11 @@ async fn open_browser_window(window: tauri::WebviewWindow, url: String) -> Resul
         WebviewWindowBuilder::new(&app, "shared-browser", WebviewUrl::External(parsed))
             .title("Echo · 可共享浏览器")
             .on_navigation(move |url| {
-                browser_app
-                    .state::<preview::Sharing>()
-                    .check_origin(&url.origin().ascii_serialization());
+                if browser_app.state::<chrome::Chrome>().current().is_none() {
+                    browser_app
+                        .state::<preview::Sharing>()
+                        .check_origin(&url.origin().ascii_serialization());
+                }
                 matches!(url.scheme(), "http" | "https")
                     && url.username().is_empty()
                     && url.password().is_none()
@@ -300,12 +309,17 @@ fn main() {
     }
     tauri::Builder::default()
         .manage(preview::Sharing::default())
+        .manage(chrome::Chrome::default())
         .manage(browser_automation::BrowserAutomation::default())
         .on_window_event(|w, event| {
-            if matches!(w.label(), "execution" | "shared-browser")
-                && matches!(event, tauri::WindowEvent::Destroyed)
-            {
-                w.state::<preview::Sharing>().stop();
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                let chrome = w.state::<chrome::Chrome>();
+                if w.label() == "execution" {
+                    chrome.stop();
+                    w.state::<preview::Sharing>().stop();
+                } else if w.label() == "shared-browser" && chrome.current().is_none() {
+                    w.state::<preview::Sharing>().stop();
+                }
             }
             if w.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
                 w.app_handle().exit(0)
@@ -318,6 +332,8 @@ fn main() {
             switch_window,
             export_document,
             open_browser_window,
+            chrome::open_chrome,
+            chrome::stop_chrome,
             open_execution_window,
             monitor_snapshot,
             preview::browser_frame,

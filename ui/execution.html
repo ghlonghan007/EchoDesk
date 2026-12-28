@@ -9,18 +9,19 @@
 </header>
 <main>
   <section class="address"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
-    <span id="browserAddress">独立浏览器</span><button id="changePage">更换网页</button>
+    <span id="browserAddress">Chrome</span><button id="stopSample" hidden>停止投屏</button><button id="changePage">切换来源</button>
   </section>
   <div id="screen">
     <img id="preview" alt="可共享浏览器实时画面" hidden>
-    <div id="empty"><p id="hint">正在连接独立浏览器…</p><button id="sample">打开销售示例</button></div>
+    <div id="empty"><p id="hint">正在连接 Chrome…</p><button id="sample" hidden>新开 Chrome 窗口</button><button id="pickTab" hidden>选择已有标签页</button></div>
   </div>
   <div class="progress"><div id="browserBar"></div></div>
 </main>
 <footer>
   <div class="info"><h1 id="job">浏览器自动化</h1><div id="browserStep" role="status">等待开始</div></div>
   <button id="start" disabled>开始执行</button><button id="pause" hidden>暂停</button>
-  <button id="takeover" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M7 12V6a1.5 1.5 0 0 1 3 0v4-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6c-4 0-5-2-10-8-1-2 1-4 4-1Z"/></svg>接管</button>
+  <button id="endCast" hidden>停止投屏</button>
+  <button id="takeover" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M7 12V6a1.5 1.5 0 0 1 3 0v4-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6c-4 0-5-2-10-8-1-2 1-4 4-1Z"/></svg><span id="takeText">接管</span></button>
 </footer>
 <dialog id="editor">
   <nav><button id="browserTab" class="selected">浏览器自动化</button><button id="demoTab">演示任务</button><button class="close" aria-label="关闭设置">×</button></nav>
@@ -38,8 +39,13 @@
   </section>
 </dialog>
 <dialog id="source">
-  <nav><b>更换网页</b><button class="close" aria-label="关闭">×</button></nav>
-  <section><label for="url">网页地址</label><input type="url" id="url" placeholder="https://">
-  <p id="urlError" role="alert"></p><div class="actions"><button id="useSample">销售示例</button><button id="navigate" class="primary">打开网页</button></div></section>
+  <nav><b>切换投屏来源</b><button class="close" aria-label="关闭">×</button></nav>
+  <section><label for="url">网页地址 · 留空体验销售示例</label><input type="url" id="url" placeholder="https://">
+  <div class="sources">
+    <button id="navigate" class="primary">新开 Chrome 窗口<span>当前身份 · 默认</span></button>
+    <button id="existing">选择已有标签页<span>Chrome · 只投画面</span></button>
+    <button id="native">Echo 浏览器<span>独立登录 · 可自定义操作</span></button>
+  </div>
+  <p id="urlError" role="alert"></p><small>切换来源会停止上一次投屏。请在 Chrome 中确认要投的标签页。</small></section>
 </dialog>
 <script src="execution.js"></script></body></html>

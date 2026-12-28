@@ -18,7 +18,7 @@ use std::{
 
 pub fn address() -> &'static str {
     if std::env::var_os("ECHO_DATA_DIR").is_some() && std::env::var_os("ECHO_ISOLATED").is_some() {
-        "127.0.0.1:17874"
+        "127.0.0.1:17875"
     } else {
         "127.0.0.1:17873"
     }

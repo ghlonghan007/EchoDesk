@@ -257,9 +257,10 @@ async function perform(action){
  if(modal.open)modal.close()
  menu='';$('.chooser')?.remove()
  switch(a){
- case 'browser':popup('浏览器小窗','<p>输入网址或留空体验销售示例。浏览器和置顶画中画将同时打开。</p><input id="browserUrl" class="browser-url" type="url" placeholder="https://…" aria-label="网页地址"><div class="modalfoot row"><button class="btn primary" data-a="openBrowser">打开浏览器</button></div>');return
+ case 'browser':popup('投到画中画','<p>默认使用 Chrome 当前身份新开独立窗口。留空可体验销售示例。</p><input id="browserUrl" class="browser-url" type="url" placeholder="https://…" aria-label="网页地址"><div class="modalfoot row"><button class="btn" data-a="openBrowser:echo">Echo 浏览器</button><button class="btn" data-a="openBrowser:tabs">选择已有标签页</button><button class="btn primary" data-a="openBrowser">新开 Chrome 窗口</button></div>');return
  case 'openBrowser':
-   await invoke('open_browser_window',{url:browserUrl||''})
+   if(id==='echo')await invoke('open_browser_window',{url:browserUrl||''})
+   else await invoke('open_chrome',{url:id==='tabs'?'':browserUrl||'',existing:id==='tabs'})
    await invoke('open_execution_window',{id:t?.id??null})
    return
  case 'execution':await invoke('open_execution_window',{id:t?.id??null});return

@@ -1,0 +1,20 @@
+*{box-sizing:border-box}
+body{margin:0;color:#18201f;background:#f6f8f7;font:15px/1.6 system-ui,sans-serif}
+header,strong,.actions{display:flex;align-items:center;gap:10px}
+header{height:66px;justify-content:space-between;padding:0 5vw;color:#596261;font-size:14px}
+strong{color:#191d20;font-size:21px;letter-spacing:-.6px}
+svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+main{margin:clamp(14px,10vh,124px) auto 24px;max-width:min(540px,94vw);background:white;border:1px solid #e2e7e6;border-radius:24px;text-align:center;padding:clamp(18px,6vh,48px) clamp(16px,5vw,56px);box-shadow:0 14px 38px #213d3609}
+.glyph{display:grid;place-items:center;width:76px;height:76px;margin:0 auto 22px;background:#e2f5ef;color:#057860;border-radius:22px}
+.glyph svg{width:44px}
+.status{color:#08735d;font-size:13px;font-weight:550}
+h1{margin:7px 0 10px;font-size:28px;letter-spacing:-.6px}
+p{margin:0;color:#5c6666;text-wrap:pretty}
+.actions{margin:28px 0 18px;justify-content:center;flex-wrap:wrap}
+button{font:inherit;border:none;cursor:pointer;background:#171a1a;color:white;padding:11px 24px;border-radius:10px;font-weight:550}
+button:disabled{opacity:.5;cursor:default}
+button:hover{background:#343a39}
+#stop{color:#ac3a24;background:#fcefe9}
+.note{font-size:13px;color:#74807c}
+#error{color:#a53c28;font-size:14px;margin-top:12px}
+#error:empty{display:none}

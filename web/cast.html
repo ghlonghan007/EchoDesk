@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo · 选择 Chrome 标签页</title>
+<link rel="stylesheet" href="/cast.css">
+<script src="/cast.js" defer></script>
+</head>
+<body>
+<header><strong><svg width="26" height="26" viewBox="0 0 26 26"><path d="M3 11v4m5-9v14m5-18v22m5-16v10m5-7v4"/></svg>Echo</strong><span>Chrome 画中画</span></header>
+<main>
+  <div class="glyph"><svg viewBox="0 0 48 48"><rect x="4" y="7" width="40" height="33" rx="5"/><path d="M5 16h38M11 11.5h1m4 0h1"/><rect x="23" y="24" width="15" height="10" rx="1.5" fill="currentColor"/></svg></div>
+  <div class="status" id="status">正在连接</div>
+  <h1 id="heading">把标签页投到 Echo</h1>
+  <p id="prompt">选中 Chrome 中已打开的标签页，确认共享后就能在置顶小窗里看到它。</p>
+  <div class="actions">
+    <button id="pick" disabled>选择 Chrome 标签页</button>
+    <button id="stop" hidden>停止投屏</button>
+  </div>
+  <p class="note" id="note">仅在本机传输画面，不录制声音。投屏期间请保留此页。</p>
+  <p id="error" role="alert"></p>
+</main>
+</body></html>

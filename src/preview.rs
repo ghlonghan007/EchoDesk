@@ -99,8 +99,13 @@ fn execution(window: &WebviewWindow) -> Result<WebviewWindow, String> {
 }
 
 #[tauri::command]
-pub async fn browser_frame(window: WebviewWindow) -> Result<tauri::ipc::Response, String> {
-    let browser = execution(&window)?;
+pub async fn browser_frame(
+    window: WebviewWindow,
+    origin: String,
+) -> Result<tauri::ipc::Response, String> {
+    if window.label() != "execution" {
+        return Err("仅限自动化小窗".into());
+    }
     let sharing = window.state::<Sharing>();
     // A capture that started before sharing or during an old session must stay private.
     let target = sharing
@@ -109,7 +114,21 @@ pub async fn browser_frame(window: WebviewWindow) -> Result<tauri::ipc::Response
         .map_err(|_| "共享不可用")?
         .as_ref()
         .map(|s| s.frame.clone());
-    let bytes = capture(browser).await?;
+    let bytes = if let Some(bridge) = window.state::<crate::chrome::Chrome>().current() {
+        bridge.frame(&origin)?
+    } else {
+        let browser = execution(&window)?;
+        if browser
+            .url()
+            .map_err(|e| e.to_string())?
+            .origin()
+            .ascii_serialization()
+            != origin
+        {
+            return Err("浏览器来源已切换".into());
+        }
+        capture(browser).await?
+    };
     if let Some(target) = target {
         let guard = sharing.0.lock().map_err(|_| "共享不可用")?;
         if guard
@@ -149,7 +168,9 @@ pub async fn share_browser(
     let url = format!("http://{host}/#{token}");
     let frame = Arc::new(Mutex::new(None));
     let (stop, rx) = oneshot::channel();
-    if execution(&window)?
+    if let Some(bridge) = window.state::<crate::chrome::Chrome>().current() {
+        bridge.frame(&origin)?;
+    } else if execution(&window)?
         .url()
         .map_err(|e| e.to_string())?
         .origin()
