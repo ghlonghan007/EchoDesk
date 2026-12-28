@@ -1,5 +1,5 @@
-({action, selector, value, origin}) => {
-  if (location.origin !== origin) return 'moved'
+({action, selector, value, origin, path}) => {
+  if (location.origin !== origin || (path && location.pathname !== path)) return 'moved'
   let target
   try { target=document.querySelector(selector) } catch { return 'invalid_selector' }
   if (!target) return 'not_found'

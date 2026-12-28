@@ -90,7 +90,7 @@ const folderFor=t=>['reports','downloads','research','reports','meetings'][t.k]
 function documentPane(){
  const t=current()
  if(active==='plaza')return `<section class="doc scroll"><article><h1>Agent 广场</h1><p class="meta">按组织和部门发现可用 Agent · 以下为演示数据</p><h3>项目组</h3>${[0,2].map(n=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',bots[n])).join('')}<h3>运营组</h3>${[1,3].map(n=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',bots[n])).join('')}</article></section>`
- if(active==='agents')return `<section class="doc scroll"><article><h1>Agent</h1><p class="meta">工作区中的演示 Agent</p>${bots.map((name,n)=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',name)).join('')}</article></section>`
+ if(active==='agents')return `<section class="doc scroll"><article><h1>Agent</h1><button class="btn primary" data-a="execution">启动自动化 Agent</button><p class="meta">工作区中的演示 Agent</p>${bots.map((name,n)=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',name)).join('')}</article></section>`
  if(active==='records')return `<section class="doc scroll"><article><h1>执行记录</h1><p class="meta">本机演示任务的操作记录</p>${logs.map(([time,name,msg,id])=>`<button class="lineitem" ${id?`data-a="open:${id}"`:"disabled"}><small>${esc(time)}</small><span>${esc(name)} · ${esc(msg)}</span></button>`).join('')}</article></section>`
  if(active==='history')return `<section class="doc scroll"><article><h1>所有任务</h1><div class="meta">共 ${tasks.length} 条 · ${count()} 条待审批</div>${tasks.map(x=>`<button class="lineitem" data-a="open:${x.id}">${I(icons[x.m],15)}<span class="grow cut">${x.title} <small>#${x.id} · ${x.time}</small></span>${status(x)}</button>`).join('')}</article></section>`
  if(active==='readme')return `<section class="doc scroll"><article><h1>Echo 工作区</h1><p>这是本机演示工作区。左侧切换对话，右侧查看示例文件和执行记录。管理后台通过本机浏览器打开。点击输入框的加号选择示例，按回车执行。</p><h3>常用快捷键</h3><p>⌘ K　搜索任务<br>⌘ T　打开新会话<br>⌘ B　切换左栏<br>⌘ ⇧ E　打开文件树<br>⌘ ⇧ G　查看文件变化</p><h3>演示范围</h3><p>项目与文件树使用示例数据，不会扫描真实仓库。Rust 会保存任务记录，导出文档时才会向下载目录写入文件。云端、模型和审批为模拟。</p></article></section>`
@@ -263,7 +263,7 @@ async function perform(action){
    else await invoke('open_chrome',{url:id==='tabs'?'':browserUrl||'',existing:id==='tabs'})
    await invoke('open_execution_window',{id:t?.id??null})
    return
- case 'execution':await invoke('open_execution_window',{id:t?.id??null});return
+ case 'execution':await invoke('open_execution_window',{id:t?.id??null,configure:true});return
  case 'dismiss':return
  case 'left':left=!left;if(innerWidth<1010&&left)right=false;break
  case 'right':right=!right;if(innerWidth<1010&&right)left=false;break

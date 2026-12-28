@@ -1,7 +1,9 @@
 mod browser_automation;
 mod chrome;
 mod engine;
+mod mcp;
 mod preview;
+mod recording;
 mod service;
 
 use engine::{now, EXAMPLES};
@@ -165,6 +167,9 @@ async fn open_browser_window(window: tauri::WebviewWindow, url: String) -> Resul
     let parsed = parse_web_url(&url)?;
     window.state::<chrome::Chrome>().stop();
     window.state::<preview::Sharing>().stop();
+    app.state::<mcp::Agent>().revoke();
+    app.state::<browser_automation::BrowserAutomation>()
+        .loading(false);
     if let Some(window) = app.get_webview_window("shared-browser") {
         window.navigate(parsed).map_err(|e| e.to_string())?;
         window.unminimize().map_err(|e| e.to_string())?;
@@ -174,6 +179,14 @@ async fn open_browser_window(window: tauri::WebviewWindow, url: String) -> Resul
         let browser_app = app.clone();
         WebviewWindowBuilder::new(&app, "shared-browser", WebviewUrl::External(parsed))
             .title("Echo · 可共享浏览器")
+            .on_page_load(|w, event| {
+                let ready = matches!(event.event(), tauri::webview::PageLoadEvent::Finished);
+                w.state::<browser_automation::BrowserAutomation>()
+                    .loading(ready);
+                if !ready && w.state::<chrome::Chrome>().current().is_none() {
+                    w.state::<mcp::Agent>().revoke();
+                }
+            })
             .on_navigation(move |url| {
                 if browser_app.state::<chrome::Chrome>().current().is_none() {
                     browser_app
@@ -201,16 +214,21 @@ async fn open_browser_window(window: tauri::WebviewWindow, url: String) -> Resul
 async fn open_execution_window(
     window: tauri::WebviewWindow,
     id: Option<u64>,
+    configure: Option<bool>,
 ) -> Result<(), String> {
     if window.label() != "main" {
         return Err("请从 Echo 主窗口打开".into());
     }
     let app = window.app_handle().clone();
+    let configure = configure.unwrap_or(false);
     if let Some(window) = app.get_webview_window("execution") {
         window.unminimize().map_err(|e| e.to_string())?;
         window.show().map_err(|e| e.to_string())?;
         window
-            .eval(format!("window.selectTask?.({})", id.unwrap_or_default()))
+            .eval(format!(
+                "window.selectTask?.({}, {configure})",
+                id.unwrap_or_default()
+            ))
             .map_err(|e| e.to_string())?;
         window.set_focus().map_err(|e| e.to_string())?;
         return Ok(());
@@ -233,22 +251,22 @@ async fn open_execution_window(
             let area = monitor.work_area();
             let scale = monitor.scale_factor();
             (
-                (area.position.x as f64 + area.size.width as f64) / scale - 590.,
-                (area.position.y as f64 + area.size.height as f64) / scale - 505.,
+                (area.position.x as f64 + area.size.width as f64) / scale - 640.,
+                (area.position.y as f64 + area.size.height as f64) / scale - 558.,
             )
         })
         .unwrap_or((640., 180.));
     WebviewWindowBuilder::new(
         &app,
         "execution",
-        WebviewUrl::App(format!("execution.html?id={id}").into()),
+        WebviewUrl::App(format!("execution.html?id={id}&configure={configure}").into()),
     )
     .title("Echo · 自动化小窗")
-    .inner_size(566., 464.)
+    .inner_size(616., 518.)
     .title_bar_style(tauri::TitleBarStyle::Overlay)
     .hidden_title(true)
     .position(x, y)
-    .min_inner_size(430., 352.)
+    .min_inner_size(505., 395.)
     .always_on_top(true)
     .build()
     .map_err(|e| e.to_string())?;
@@ -280,6 +298,9 @@ async fn export_document(app: tauri::AppHandle, id: u64) -> Result<String, Strin
 }
 fn main() {
     if let Some(arg) = std::env::args().nth(1) {
+        if arg == "--mcp" {
+            return mcp::stdio();
+        }
         if matches!(arg.as_str(), "--serve" | "--stop" | "--health") {
             let rt = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -308,16 +329,23 @@ fn main() {
         }
     }
     tauri::Builder::default()
+        .manage(mcp::Agent::default())
+        .manage(recording::Recorder::default())
         .manage(preview::Sharing::default())
         .manage(chrome::Chrome::default())
         .manage(browser_automation::BrowserAutomation::default())
         .on_window_event(|w, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 let chrome = w.state::<chrome::Chrome>();
+                if matches!(w.label(), "main" | "execution") {
+                    w.state::<mcp::Agent>().revoke();
+                    let _ = w.state::<recording::Recorder>().close();
+                }
                 if w.label() == "execution" {
                     chrome.stop();
                     w.state::<preview::Sharing>().stop();
                 } else if w.label() == "shared-browser" && chrome.current().is_none() {
+                    w.state::<mcp::Agent>().revoke();
                     w.state::<preview::Sharing>().stop();
                 }
             }
@@ -336,6 +364,13 @@ fn main() {
             chrome::stop_chrome,
             open_execution_window,
             monitor_snapshot,
+            mcp::agent_access,
+            mcp::agent_sync,
+            recording::movie,
+            recording::save_program,
+            recording::recordings,
+            recording::play_movie,
+            browser_automation::collect_steps,
             preview::browser_frame,
             preview::share_browser,
             browser_automation::browser_action,

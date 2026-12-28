@@ -4,15 +4,19 @@
 <body>
 <header data-tauri-drag-region>
   <b data-tauri-drag-region>Echo</b><i></i><span id="state" role="status" data-tauri-drag-region>正在连接</span>
+  <button id="record" disabled>录制</button>
+  <button id="library">录制库</button>
+  <button id="grant" title="向本机 Agent 提供程序">MCP</button>
   <button id="share" disabled title="在本机默认浏览器打开只读观看页">共享画面</button>
   <button id="settings" aria-label="设置步骤和演示任务" title="设置步骤和演示任务">•••</button>
 </header>
 <main>
   <section class="address"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
-    <span id="browserAddress">Chrome</span><button id="stopSample" hidden>停止投屏</button><button id="changePage">切换来源</button>
+    <span id="browserAddress">Chrome</span><button id="stopSample" hidden>停止投屏</button><button id="changePage">选择环境</button>
   </section>
   <div id="screen">
     <img id="preview" alt="可共享浏览器实时画面" hidden>
+    <div id="recBadge" hidden></div>
     <div id="empty"><p id="hint">正在连接 Chrome…</p><button id="sample" hidden>新开 Chrome 窗口</button><button id="pickTab" hidden>选择已有标签页</button></div>
   </div>
   <div class="progress"><div id="browserBar"></div></div>
@@ -39,13 +43,53 @@
   </section>
 </dialog>
 <dialog id="source">
-  <nav><b>切换投屏来源</b><button class="close" aria-label="关闭">×</button></nav>
-  <section><label for="url">网页地址 · 留空体验销售示例</label><input type="url" id="url" placeholder="https://">
+  <nav><b>启动自动化 Agent</b><button class="close" aria-label="关闭">×</button></nav>
+  <section><div class="setup"><label for="intent">启动方式</label>
+  <select id="intent"><option value="view">连接环境，手动启动</option><option value="both">录制操作和画面</option><option value="steps">只录制操作</option><option value="video">只录制画面 · MP4</option><option value="load">从录制库选择程序</option></select></div>
+  <label for="url">网页地址 · 留空体验销售示例</label><input type="url" id="url" placeholder="https://">
   <div class="sources">
-    <button id="navigate" class="primary">新开 Chrome 窗口<span>当前身份 · 默认</span></button>
-    <button id="existing">选择已有标签页<span>Chrome · 只投画面</span></button>
-    <button id="native">Echo 浏览器<span>独立登录 · 可自定义操作</span></button>
+    <button id="navigate" class="primary">新开 Chrome 窗口<span>当前身份 · 示例支持操作</span></button>
+    <button id="existing">选择已有标签页<span>Chrome · 可投屏和录屏</span></button>
+    <button id="native">Echo 浏览器<span>独立登录 · 可录制和回放操作</span></button>
   </div>
-  <p id="urlError" role="alert"></p><small>切换来源会停止上一次投屏。请在 Chrome 中确认要投的标签页。</small></section>
+  <p id="urlError" role="alert"></p><small>普通 Chrome 网页仅支持投屏和录屏。录屏包含网页可见内容，请避开敏感信息。</small></section>
 </dialog>
-<script src="execution.js"></script></body></html>
+<dialog id="capture">
+  <nav><b>录制当前环境</b><button class="close" aria-label="关闭">×</button></nav>
+  <section>
+    <div class="sources">
+      <button id="both" class="primary">操作和画面<span>可回放程序 + MP4</span></button>
+      <button id="stepsOnly">只录制操作<span>记录点击、填写</span></button>
+      <button id="videoOnly">只录制画面<span>无声 MP4</span></button>
+    </div>
+    <small id="recHelp"></small><p role="alert" id="recError"></p>
+  </section>
+</dialog>
+<dialog id="shelf">
+  <nav><b>录制库</b><button id="reveal">打开文件夹</button><button class="close" aria-label="关闭">×</button></nav>
+  <section><div id="files"></div><small id="folder"></small><p id="fileError" role="alert"></p></section>
+</dialog>
+<dialog id="review">
+  <nav><b>检查录制程序</b><button class="close" aria-label="关闭">×</button></nav>
+  <section>
+    <small id="summary"></small>
+    <input id="programName" aria-label="程序名称" maxlength="64" placeholder="程序名称">
+    <textarea id="programSteps" spellcheck="false" aria-label="已录步骤" maxlength="8192"></textarea>
+    <small>每行一个操作。{{input1}} 在执行时填写。请检查可能提交数据的步骤。</small>
+    <p role="alert" id="reviewError"></p>
+    <div class="actions"><button id="saveOnly">保存</button><button class="primary" id="saveLoad">保存并载入</button></div>
+  </section>
+</dialog>
+<dialog id="agent">
+  <nav><b>本机 Agent · MCP</b><button class="close" aria-label="关闭">×</button></nav>
+  <section>
+    <b id="agentProgram"></b><pre id="agentPlan"></pre>
+    <small id="agentHelp">授权后，本机当前用户的 MCP 客户端可查看步骤、传入参数、重复执行此程序及暂停、继续、停止。执行可能提交数据。授权仅限当前页面，15 分钟后失效。</small>
+    <textarea id="config" readonly hidden aria-label="MCP 客户端配置"></textarea>
+    <p id="agentError" role="alert"></p>
+    <div class="actions"><button id="selectConfig" hidden>选中配置</button><button id="showLibrary">选择程序</button><button id="authorize" class="primary">允许执行此程序</button></div>
+  </section>
+</dialog>
+<dialog id="parameters"><nav><b>填写程序参数</b><button class="close" aria-label="关闭">×</button></nav>
+<section><div id="fields"></div><small>参数仅用于本次执行。</small><div class="actions"><button id="runWithInputs" class="primary">运行程序</button></div></section></dialog>
+<script src="execution.js"></script><script src="studio.js"></script></body></html>

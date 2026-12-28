@@ -36,11 +36,11 @@ function parseSteps(text){
 }
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 
-window.selectTask=task=>{id=task;if(el('editor').open)refresh()}
+window.selectTask=(task,configure)=>{id=task;if(el('editor').open)refresh();if(configure&&!running&&!recording)showSource()}
 setInterval(()=>{if(el('editor').open&&!el('demoPanel').hidden&&!busy)refresh()},900)
 const sampleSteps='fill #region | 华东区\nclick #search\nclick #export'
 let page=null, plan='', custom=false, running=false, paused=false, cancelled=false, sharing=false
-let opening=false
+let opening=false,connection=0
 let targetKey='', opened=false, lastFrame='', switching=false
 function state(label,message,phase='live'){
  document.body.dataset.phase=phase
@@ -68,9 +68,11 @@ function buttons(){
  if(el('share').textContent!==shareLabel)el('share').textContent=shareLabel
  el('share').classList.toggle('live',sharing)
  el('settings').disabled=running||watch
- el('changePage').disabled=running||sharing||opening
+ el('changePage').disabled=running||sharing||opening||!!recording||captureBusy
+ studioButtons()
 }
 function resetPlan(){
+ loaded=null
  custom=false
  plan=page?.sample?sampleSteps:'highlight body'
  if(page?.chrome&&!page.sample){
@@ -95,12 +97,15 @@ function clearFrame(message){
  el('hint').textContent=message
 }
 async function navigate(url,kind='new'){
- if(opening||running)return
+ if(opening||running||recording||captureBusy)return
+ if(granted)await disconnectAgent()
  opening=true
+ connection++
  buttons()
  try{
   if(kind==='echo')await invoke('open_browser_window',{url})
   else await invoke('open_chrome',{url:kind==='tabs'?'':url,existing:kind==='tabs'})
+  pendingMode=el('source').open?el('intent').value:'view'
   el('source').close()
   targetKey=''
   opened=true
@@ -113,13 +118,21 @@ async function navigate(url,kind='new'){
 async function preview(){
  try{
   if(opening)return
+  const session=connection
   const next=await invoke('browser_location')
-  if(opening)return
-  const key=next?next.origin+(next.sample?'/sales':'')+(next.live?'/live':''):'closed'
+  if(opening||session!==connection)return
+  const key=next?next.origin+(next.path||'')+(next.sample?'/sales':'')+(next.live?'/live':'')+'@'+(next.revision||0):'closed'
   page=next
   if(!switching)sharing=!!page?.sharing
   if(key!==targetKey){
    if(running)cancelled=true
+   if(granted)await disconnectAgent()
+   if(recording)await finishCapture(true)
+   if(el('parameters').open)el('parameters').close()
+   if(el('capture').open)el('capture').close()
+   if(el('review').open)el('saveLoad').disabled=scope()!==draftScope
+   if(el('agent').open)el('agent').close()
+   if(el('editor').open)el('editor').close()
    targetKey=key
    clearFrame(page?'正在加载网页…':'未连接浏览器')
    resetPlan()
@@ -127,7 +140,7 @@ async function preview(){
    if(!page)state('未连接','切换来源或重新打开','idle')
   }
   if(!page){
-   if(!opened){opened=true;await navigate('')}
+   if(!opened){opened=true;showSource()}
    return
   }
   opened=true
@@ -137,7 +150,7 @@ async function preview(){
    clearFrame(page.ended?'Chrome 投屏已结束':'在 Chrome 的「Echo · 选择 Chrome 标签页」中点选标签页，确认共享。投屏期间请保留控制页。')
    return
   }
-  const frame=await invoke('browser_frame',{origin:page.origin})
+  const frame=await invoke('browser_frame',{origin:page.origin,revision:page.revision})
   if(key!==targetKey||opening)return
   const url=URL.createObjectURL(new Blob([frame],{type:'image/jpeg'}))
   el('preview').src=url
@@ -145,6 +158,7 @@ async function preview(){
   lastFrame=url
   el('empty').hidden=true
   el('preview').hidden=false
+  await studioPreview()
  }catch(e){clearFrame(String(e))}
  finally{buttons();setTimeout(preview,page?195:530)}
 }
@@ -160,12 +174,12 @@ el('share').onclick=async()=>{
  catch(e){state('共享失败',String(e),'error')}
  finally{switching=false;buttons()}
 }
-el('changePage').onclick=()=>{el('urlError').textContent='';el('url').value='';el('source').showModal()}
+el('changePage').onclick=()=>showSource()
 el('sample').onclick=()=>navigate('')
 el('existing').onclick=el('pickTab').onclick=()=>navigate('','tabs')
 el('native').onclick=()=>navigate(el('url').value.trim(),'echo')
 el('navigate').onclick=()=>navigate(el('url').value.trim())
-el('url').onkeydown=e=>{if(e.key==='Enter')el('navigate').click()}
+el('url').onkeydown=e=>{if(e.key==='Enter')el(el('navigate').disabled?'native':'navigate').click()}
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 function tab(browser){
  el('browserPanel').hidden=!browser
@@ -186,6 +200,8 @@ el('resetSteps').onclick=()=>{resetPlan();el('editor').close()}
 el('apply').onclick=()=>{
  try{
   const steps=parseSteps(el('steps').value)
+  if(el('steps').value===plan){el('editor').close();return}
+  loaded=null
   plan=el('steps').value
   custom=true
   el('job').textContent='自定义浏览器任务'
@@ -204,41 +220,51 @@ async function waitReady(ms=0){
  }
  return !cancelled
 }
-el('start').onclick=async()=>{
+el('start').onclick=()=>localRun()
+async function runPlan(inputs={}){
+
  if(running||!page||!lastFrame)return
- const origin=page.origin,example=page.sample&&!custom,steps=parseSteps(plan)
+ const origin=page.origin,revision=page.revision,path=page.path||null,example=page.sample&&!custom,steps=parseSteps(plan)
+ for(const step of steps){
+  const key=inputKey(step)
+  if(key)step.value=inputs[key]
+ }
+ progress={phase:'running',step:0,total:steps.length}
  running=true;paused=false;cancelled=false
  el('browserBar').style.width='0%'
  buttons()
  try{
   for(const [i,step] of steps.entries()){
    if(!await waitReady())return
+   progress.step=i+1
    const label=example?['填写华东区','查询销售订单','生成销售明细'][i]:
        step.action==='wait'?'等待 '+step.ms+' 毫秒':({click:'点击',fill:'填写',highlight:'定位'})[step.action]+' '+step.selector
    state(page.chrome?'正在操作 Chrome':'正在操作独立浏览器','第 '+(i+1)+' / '+steps.length+' 步　'+label)
    if(step.action==='wait'){
     if(!await waitReady(step.ms))return
    }else{
-    await invoke('browser_action',{origin,action:step.action,selector:step.selector,value:step.value||''})
+    await invoke('browser_action',{origin,path,revision,action:step.action,selector:step.selector,value:step.value||''})
    }
    if(cancelled)return
    el('browserBar').style.width=100*(i+1)/steps.length+'%'
    if(!await waitReady(example?2400:1450))return
   }
   state('已完成',example?'明细已生成，接管后可下载 CSV':'已执行 '+steps.length+' 个步骤')
+  progress.phase='completed'
   el('start').textContent='再次执行'
- }catch(e){if(!cancelled)state('执行失败',String(e),'error')}
- finally{running=false;paused=false;buttons()}
+ }catch(e){progress.phase='failed';if(!cancelled)state('执行失败',String(e),'error')}
+ finally{if(cancelled)progress.phase='stopped';running=false;paused=false;buttons()}
 }
 el('pause').onclick=()=>{
  paused=!paused
+ progress.phase=paused?'paused':'running'
  el('state').textContent=paused?'已暂停':page?.chrome?'正在操作 Chrome':'正在操作独立浏览器'
  document.body.dataset.phase=paused?'paused':'live'
  buttons()
 }
 el('takeover').onclick=async()=>{
  cancelled=true
+ if(granted)await disconnectAgent()
  try{await invoke('focus_browser');if(page?.chrome&&!page.sample)return;state('已接管','自动化已停止，可在浏览器中操作','idle')}
  catch(e){state('接管失败',String(e),'error')}
 }
-preview()

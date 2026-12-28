@@ -5,9 +5,12 @@ if (navigator.mediaDevices.setCaptureHandleConfig) {
   navigator.mediaDevices.setCaptureHandleConfig({handle,exposeOrigin:true,permittedOrigins:[location.origin]})
   const channel=new BroadcastChannel('echo-'+handle)
   channel.onmessage=({data})=>{
-    if(!data?.args || !['click','fill','highlight'].includes(data.args.action))return
+    if(!data?.args || !['click','fill','highlight','record'].includes(data.args.action))return
     let result='error'
-    try{result=perform({...data.args,origin:location.origin})}catch{}
+    try{
+      const args={...data.args,origin:location.origin,path:location.pathname,sample:true}
+      result=args.action==='record'?record(args):perform(args)
+    }catch{}
     channel.postMessage({id:data.id,result})
   }
   window.addEventListener('pagehide',()=>channel.close(),{once:true})

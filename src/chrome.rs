@@ -242,8 +242,9 @@ fn routes(bridge: Arc<Bridge>) -> Router {
                 (
                     JS,
                     format!(
-                        "const perform = {};\n{}",
+                        "const perform = {};\nconst record = {};\n{}",
                         include_str!("action.js"),
+                        include_str!("record.js"),
                         include_str!("../web/sample.js")
                     ),
                 )
@@ -327,6 +328,7 @@ pub async fn open_chrome(window: WebviewWindow, url: String, existing: bool) -> 
             .await;
     });
     launch(&urls)?;
+    window.state::<crate::mcp::Agent>().revoke();
     let chrome = window.state::<Chrome>();
     chrome.stop();
     window.state::<crate::preview::Sharing>().stop();

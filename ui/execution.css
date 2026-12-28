@@ -32,3 +32,26 @@ textarea,input{display:block;resize:vertical;width:100%;margin:8px 0}textarea{he
 #empty{max-width:360px;padding:16px;color:#555e65;white-space:pre-line;line-height:1.8}
 #empty button+button{margin-left:6px}
 #endCast,#stopSample{color:#a13f25}
+header{gap:5px}
+header i{margin-left:4px}
+header b{margin-right:4px}
+#record,#grant,#library{border:1px solid #e2e5e8}
+#record:before,#recBadge:before{content:"";display:inline-block;width:8px;height:8px;background:#e33e37;border-radius:50%;margin-right:1px}
+#record.live{background:#fff0ed;border-color:#ffd6cd;color:#b92e23}
+#record.live:before{border-radius:2px}
+#grant.live{color:#056e57;border-color:#afe1d4;background:#e6f8f0}
+#recBadge{position:absolute;top:10px;left:12px;background:#14181de6;color:white;padding:5px 10px;border-radius:7px;display:flex;gap:6px;align-items:center;font-variant-numeric:tabular-nums}
+.setup{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.setup select{background:white;border:1px solid #d9dbe2;border-radius:7px;padding:7px;font:inherit;flex:1}
+[role="alert"]:empty{display:none}
+#files{max-height:245px;overflow:auto;margin-bottom:9px}
+#files button{width:100%;margin-bottom:6px;text-align:left;flex-wrap:wrap;justify-content:space-between}
+#files b{overflow:hidden;text-overflow:ellipsis}
+#agent pre{font:12px/1.5 ui-monospace,monospace;background:#f4f6f6;padding:9px;border-radius:6px;max-height:98px;white-space:pre-wrap;overflow:auto}
+#config{font-size:11px;height:92px}
+#summary,#folder{overflow-wrap:anywhere}
+#agentProgram{word-break:break-all}
+#source .sources{margin:10px 0}
+#source .sources button{padding-block:9px}
+#source small,#recHelp{display:block;line-height:1.6}
+@media(max-width:570px){header{gap:3px}header button{padding-inline:5px}header b{display:none}}

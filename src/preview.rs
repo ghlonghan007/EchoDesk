@@ -102,6 +102,7 @@ fn execution(window: &WebviewWindow) -> Result<WebviewWindow, String> {
 pub async fn browser_frame(
     window: WebviewWindow,
     origin: String,
+    revision: Option<u64>,
 ) -> Result<tauri::ipc::Response, String> {
     if window.label() != "execution" {
         return Err("仅限自动化小窗".into());
@@ -118,17 +119,24 @@ pub async fn browser_frame(
         bridge.frame(&origin)?
     } else {
         let browser = execution(&window)?;
-        if browser
-            .url()
-            .map_err(|e| e.to_string())?
-            .origin()
-            .ascii_serialization()
-            != origin
+        let state = window.state::<crate::browser_automation::BrowserAutomation>();
+        let url = browser.url().map_err(|e| e.to_string())?;
+        if revision.is_none()
+            || state.revision(&url) != revision
+            || url.origin().ascii_serialization() != origin
         {
             return Err("浏览器来源已切换".into());
         }
-        capture(browser).await?
+        let frame = capture(browser.clone()).await?;
+        let after = browser.url().map_err(|e| e.to_string())?;
+        if url != after || state.revision(&after) != revision {
+            return Err("页面已切换".into());
+        }
+        frame
     };
+    window
+        .state::<crate::recording::Recorder>()
+        .frame(&origin, &bytes);
     if let Some(target) = target {
         let guard = sharing.0.lock().map_err(|_| "共享不可用")?;
         if guard

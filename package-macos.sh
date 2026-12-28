@@ -2,6 +2,15 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 if [[ "${SKIP_BUILD:-0}" != 1 ]]; then cargo build --locked --release; fi
+# Produce importable client snippets for this local build. Never change client settings.
+perl -MJSON::PP -MCwd=abs_path -e '
+  my $cmd = abs_path("target/release/echo-desktop") or die "missing executable";
+  my $json = JSON::PP->new->pretty->canonical;
+  open my $out, ">", "target/echo-mcp.json" or die $!;
+  print $out $json->encode({mcpServers=>{"echo-pip"=>{command=>$cmd,args=>["--mcp"]}}});
+  open my $toml, ">", "target/echo-mcp.toml" or die $!;
+  print $toml "[mcp_servers.echo-pip]\ncommand = ",JSON::PP->new->allow_nonref->encode($cmd),"\nargs = [\"--mcp\"]\n";
+'
 stage=$(mktemp -d)
 app="$stage/Echo.app"
 contents="$app/Contents"
@@ -17,8 +26,8 @@ cat > "$contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleExecutable</key><string>echo-desktop</string>
 <key>CFBundleIconFile</key><string>Echo.icns</string>
-<key>CFBundleShortVersionString</key><string>0.4.2</string>
-<key>CFBundleVersion</key><string>6</string>
+<key>CFBundleShortVersionString</key><string>0.5.0</string>
+<key>CFBundleVersion</key><string>7</string>
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
