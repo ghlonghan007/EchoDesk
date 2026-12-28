@@ -1,5 +1,5 @@
 const paths={
-desk:'M4 3h16q2 0 2 2v11H2V5q0-2 2-2M8 21h8m-4-5v5',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+globe:'M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0M2 12h20M12 2q-9 10 0 20q9-10 0-20',desk:'M4 3h16q2 0 2 2v11H2V5q0-2 2-2M8 21h8m-4-5v5',grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
 plus:'M5 12h14M12 5v14',search:'M20.7 20.7 16 16M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
 skill:'M9 4 12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5',chat:'M8 20l-5 1 1-5a9 9 0 1 1 4 4M8 11h.1m3.9 0h.1m3.8 0h.1',
 reset:'M3 10a9 9 0 1 1 2 8M3 4v6h6',cloud:'M6 18a5 5 0 1 1 .2-10 6.5 6.5 0 0 1 12.5 2.2A4 4 0 0 1 18 18z',

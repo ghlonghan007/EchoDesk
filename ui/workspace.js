@@ -53,7 +53,8 @@ function leftPane(){
  ${nav('history','checklist','Tasks',active==='history')}
  ${nav('tab:records','clock','执行记录',active==='records')}
  <div class="row-heading">执行窗口</div>
- ${nav('browser','desk','浏览器小窗')}
+ ${nav('windows','desk','共享窗口')}
+ ${nav('browser','globe','浏览器小窗')}
  ${nav('execution','pulse','自动化小窗')}
  </div><div class="grow"></div><div class="side-note">当前工作区使用演示任务</div><div class="resizer" data-resize="left"></div></aside>`
 }
@@ -263,6 +264,7 @@ async function perform(action){
    else await invoke('open_chrome',{url:id==='tabs'?'':browserUrl||'',existing:id==='tabs'})
    await invoke('open_execution_window',{id:t?.id??null})
    return
+ case 'windows':await invoke('open_execution_window',{id:t?.id??null,windows:true});return
  case 'execution':await invoke('open_execution_window',{id:t?.id??null,configure:true});return
  case 'dismiss':return
  case 'left':left=!left;if(innerWidth<1010&&left)right=false;break

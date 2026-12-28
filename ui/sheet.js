@@ -240,6 +240,7 @@ el('openBook').onclick=async()=>{
  try{
   const chosen=readSheet(choice,choice.tabs[el('sheetList').selectedIndex])
   if(granted)await disconnectAgent()
+  if(nativeActive){await nativeCall('reset');nativeActive=false}
   await invoke('stop_chrome')
   book=chosen
   page={sheet:true,origin:'sheet:'+connection,path:'',revision:connection}

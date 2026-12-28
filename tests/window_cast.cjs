@@ -25,7 +25,7 @@ async function verify(mode, selected, allowed) {
  vm.runInContext(source,ctx)
  await nodes.pick.onclick()
  await new Promise(setImmediate)
- assert.equal(opts.video.displaySurface,mode==='window'?'window':'browser')
+ assert.equal(opts.video.displaySurface,'browser')
  assert.equal(opts.audio,false)
  assert.equal(opts.monitorTypeSurfaces,'exclude')
  const frames=events.filter(h=>h['X-Echo-Event']==='frame')
@@ -38,10 +38,10 @@ async function verify(mode, selected, allowed) {
  }
 }
 ;(async()=>{
- await verify('window','window',true)
+ await verify('window','window',false)
  await verify('window','monitor',false)
- await verify('window','browser',false)
+ await verify('window','browser',true)
  await verify('tabs','window',false)
  await verify('tabs','browser',true)
- console.log('Window/tab isolation and frame delivery passed')
+ console.log('Chrome remains tab-only, including old window-mode links')
 })()

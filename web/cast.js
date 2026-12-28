@@ -1,12 +1,7 @@
 const token=location.hash.slice(1),mode=new URLSearchParams(location.search).get('mode')
 history.replaceState(null,'',location.pathname)
 const el=id=>document.getElementById(id)
-const desktop=mode==='window', surface=desktop?'window':'browser'
-if(desktop){
-  document.title='Echo · 选择应用窗口'
-  document.querySelector('header span').textContent='应用窗口画中画'
-}
-const promptText=desktop?'在「窗口」中选中已打开的 Excel、WPS 或其他应用窗口。请勿选择 Echo 自身。确认后，小窗会显示该窗口的画面。':mode==='sample'?'在 Chrome 标签页列表中选择「销售明细 · 华东 ERP」体验自动化，也可以选择已有的标签页。':
+const promptText=mode==='sample'?'在 Chrome 标签页列表中选择「销售明细 · 华东 ERP」体验自动化，也可以选择已有的标签页。':
   mode==='new'?'目标网页已在同一窗口打开。请在 Chrome 的标签页列表中选中它，也可以选择其他已打开的标签页。':el('prompt').textContent
 el('prompt').textContent=promptText
 let active=null,closed=false,picking=false,serial=Promise.resolve()
@@ -28,11 +23,11 @@ function render(){
   el('pick').disabled=closed||picking
   el('pick').hidden=closed
   el('stop').hidden=!active
-  el('pick').textContent=desktop?(active?'更换窗口':'选择应用窗口'):active?'更换标签页':'选择 Chrome 标签页'
+  el('pick').textContent=active?'更换标签页':'选择 Chrome 标签页'
   el('status').textContent=closed?'连接已断开':active?'投屏中':'已连接本机 Echo'
-  el('heading').textContent=closed?'本次投屏已结束':active?'正在投到 Echo':desktop?'把应用窗口投到 Echo':'把标签页投到 Echo'
+  el('heading').textContent=closed?'本次投屏已结束':active?'正在投到 Echo':'把标签页投到 Echo'
   el('prompt').textContent=closed?'可以关闭此页。需要再次投屏时，请从 Echo 的画中画中重新打开。':
-    active&&desktop?'仅显示选定窗口。窗口内切换文件后，新的内容也会显示。':active?'切换到其他标签页不影响投屏。选中的标签页跳转后，新内容仍会显示在画中画中。':promptText
+    active?'切换到其他标签页不影响投屏。选中的标签页跳转后，新内容仍会显示在画中画中。':promptText
   el('note').hidden=closed
 }
 function release(){
@@ -54,7 +49,6 @@ async function stop(){
   try{await send('stop')}catch{disconnect()}
 }
 function demoHandle(track){
-  if(desktop)return null
   const tag=track.getCaptureHandle?.()
   return tag?.origin===location.origin && tag.handle ? tag.handle : null
 }
@@ -86,13 +80,13 @@ el('pick').onclick=async()=>{
   let track
   try{
     const media=await navigator.mediaDevices.getDisplayMedia({
-      video:{displaySurface:surface,width:{ideal:1280},frameRate:{ideal:8}},
+      video:{displaySurface:'browser',width:{ideal:1280},frameRate:{ideal:8}},
       audio:false,monitorTypeSurfaces:'exclude',selfBrowserSurface:'exclude',surfaceSwitching:'exclude'
     })
     track=media.getVideoTracks()[0]
-    if(track.getSettings().displaySurface!==surface){
+    if(track.getSettings().displaySurface!=='browser'){
       track.stop()
-      el('error').textContent=desktop?'请选择单个应用窗口。屏幕和标签页不会被传输。':'请选择 Chrome 标签页。窗口和整个屏幕不会被传输。'
+      el('error').textContent='请选择 Chrome 标签页。窗口和整个屏幕不会被传输。'
       return
     }
     if(active)await stop()
@@ -113,7 +107,7 @@ el('pick').onclick=async()=>{
     pump(stream).catch(()=>{if(active===stream)disconnect()})
   }catch(e){
     track?.stop()
-    el('error').textContent=e.name==='NotAllowedError'?'未选择或未授权投屏。可随时重试。':'无法开始投屏，请在 Chrome 中重新选择来源。'
+    el('error').textContent=e.name==='NotAllowedError'?'未选择或未授权标签页。可随时重试。':'无法开始投屏，请在 Chrome 中重新选择标签页。'
   }finally{picking=false;render()}
 }
 el('stop').onclick=stop

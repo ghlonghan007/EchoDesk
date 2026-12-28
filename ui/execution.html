@@ -12,10 +12,10 @@
 </header>
 <main>
   <section class="address"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
-    <span id="browserAddress">Chrome</span><button id="exportBook" hidden>导出副本</button><button id="stopSample" hidden>停止投屏</button><button id="changePage">选择环境</button>
+    <span id="browserAddress">选择共享来源</span><button id="exportBook" hidden>导出副本</button><button id="stopSample" hidden>停止投屏</button><button id="switchWindow" hidden>更换窗口</button><button id="changePage">选择环境</button>
   </section>
   <div id="screen">
-    <img id="preview" alt="可共享浏览器实时画面" hidden>
+    <img id="preview" alt="共享窗口实时画面" hidden>
     <section id="bookPanel" hidden>
       <div class="bookTools"><b id="activeTab"></b><span id="cellInfo"></span>
         <button id="prevRows" aria-label="上一页">‹</button><span id="rowRange"></span><button id="nextRows" aria-label="下一页">›</button>
@@ -23,7 +23,7 @@
       <div id="grid"></div>
     </section>
     <div id="recBadge" hidden></div>
-    <div id="empty"><p id="hint">正在连接 Chrome…</p><button id="sample" hidden>新开 Chrome 窗口</button><button id="pickTab" hidden>选择已有标签页</button></div>
+    <div id="empty"><p id="hint">正在连接…</p><button id="emptyWindow" hidden>共享窗口</button><button id="sample" hidden>新开 Chrome 窗口</button><button id="pickTab" hidden>选择已有标签页</button></div>
   </div>
   <div class="progress"><div id="browserBar"></div></div>
 </main>
@@ -55,12 +55,21 @@
   <label for="url">网页地址 · 留空体验销售示例</label><input type="url" id="url" placeholder="https://">
   <div class="sources">
     <button id="workbook">Excel 工作簿<span>.xlsx · 录制单元格操作</span></button>
-    <button id="desktop">应用窗口<span>Excel、WPS 等 · 投屏和录屏</span></button>
+    <button id="desktop">共享窗口<span>macOS 原生 · Excel、WPS 等</span></button>
     <button id="navigate" class="primary">新开 Chrome 窗口<span>当前身份 · 示例支持操作</span></button>
     <button id="existing">选择已有标签页<span>Chrome · 可投屏和录屏</span></button>
     <button id="native">Echo 浏览器<span>独立登录 · 可录制和回放操作</span></button>
   </div>
   <p id="urlError" role="alert"></p><small>普通 Chrome 网页和应用窗口仅支持投屏和录屏。录屏会保存可见内容，请避开敏感信息。</small></section>
+</dialog>
+<dialog id="windowPicker">
+ <nav><b>选择要共享的窗口</b><button id="refreshWindows">刷新</button><button class="close" aria-label="取消选择">×</button></nav>
+ <section>
+  <input type="search" id="windowSearch" placeholder="搜索应用或窗口标题" aria-label="搜索应用或窗口标题">
+  <div id="windowItems"></div>
+  <p id="windowNotice" role="status"></p>
+  <div class="actions"><button id="systemPicker">使用系统选择器</button><button class="close">取消</button><button id="confirmWindow" class="primary" disabled>开始共享</button></div>
+ </section>
 </dialog>
 <dialog id="chooseBook">
   <nav><b>Excel 工作簿</b><button class="close" aria-label="关闭">×</button></nav>
@@ -112,4 +121,4 @@
 </dialog>
 <dialog id="parameters"><nav><b>填写程序参数</b><button class="close" aria-label="关闭">×</button></nav>
 <section><div id="fields"></div><small>参数仅用于本次执行。</small><div class="actions"><button id="runWithInputs" class="primary">运行程序</button></div></section></dialog>
-<script src="execution.js"></script><script src="sheet.js"></script><script src="studio.js"></script></body></html>
+<script src="execution.js"></script><script src="sheet.js"></script><script src="windows.js"></script><script src="studio.js"></script></body></html>

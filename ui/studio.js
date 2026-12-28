@@ -2,8 +2,8 @@
 // Saved programs use a reusable site + path, or the bundled example across ports.
 let recording=null, loaded=null, pendingMode='view', draftScope='', progress={phase:'ready',step:0}
 let granted=false, syncing=false, grantKey='', grantConfig='', captureBusy=false
-const isControllable=()=>!!page&&(!page.chrome||page.sample)&&!!lastFrame
-const scope=()=>!page?'':page.sheet?'xlsx:'+book.name:page.sample?'echo:sales':page.chrome?'':page.origin+page.path
+const isControllable=()=>!!page&&!page.desktop&&(!page.chrome||page.sample)&&!!lastFrame
+const scope=()=>!page||page.desktop?'':page.sheet?'xlsx:'+book.name:page.sample?'echo:sales':page.chrome?'':page.origin+page.path
 const scopeName=s=>s.startsWith('xlsx:')?'Excel · '+s.slice(5):s==='echo:sales'?'华东 ERP · 销售示例':s
 const inputKey=step=>step.action==='fill'&&step.value.match(/^\{\{(input\d+)\}\}$/)?.[1]
 const clockText=ms=>new Date(ms).toLocaleString('zh-CN',{hour12:false})
@@ -17,12 +17,14 @@ function sourceOptions(){
  el('navigate').classList.toggle('primary',!needsSteps)
 }
 el('intent').onchange=el('url').oninput=sourceOptions
+function allowBookSwitch(){
+ if(!book)return true
+ const saved=book.saved||new Map()
+ const dirty=saved.size!==book.changes.size||[...book.changes].some(([k,v])=>v!==saved.get(k))
+ return !dirty||confirm('切换环境会放弃未导出的表格编辑。仍要切换吗？')
+}
 function showSource(){
- if(recording||running||opening||sharing||captureBusy)return
- if(book){
-  const saved=book.saved||new Map()
-  if((saved.size!==book.changes.size||[...book.changes].some(([k,v])=>v!==saved.get(k)))&&!confirm('切换环境会放弃未导出的表格编辑。仍要切换吗？'))return
- }
+ if(recording||running||opening||sharing||captureBusy||!allowBookSwitch())return
  el('urlError').textContent=''
  el('url').value=''
  el('intent').value='view'
@@ -133,6 +135,7 @@ el('record').onclick=()=>{
  const can=isControllable()&&!running&&!granted
  el('both').disabled=el('stepsOnly').disabled=!can
  el('recHelp').textContent=book?'按回车确认单元格修改。填写值会替换成参数，录屏会保存小窗可见内容。最多 30 步或 30 分钟。':(can?'操作录制只记录点击与已确认的表单变更，普通网页输入会变为参数。':'当前仅支持录屏。使用 Echo 浏览器或新开的 Chrome 销售示例可录制操作。')+'录屏含网页可见内容，请避开敏感信息。最长 30 分钟，操作最多 30 步。'
+ if(page?.desktop)el('recHelp').textContent='仅录制当前窗口的可见内容，不含声音。请避开敏感信息，最长 30 分钟。'
  error('recError','')
  el('capture').showModal()
 }
@@ -289,5 +292,6 @@ async function agentSync(){
  }finally{syncing=false}
 }
 setInterval(agentSync,350)
-if(new URLSearchParams(location.search).get('configure')==='true'){opened=true;showSource()}
+if(new URLSearchParams(location.search).get('windows')==='true')chooseWindow()
+else if(new URLSearchParams(location.search).get('configure')==='true'){opened=true;showSource()}
 preview()

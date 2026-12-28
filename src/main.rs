@@ -6,6 +6,7 @@ mod preview;
 mod recording;
 mod service;
 mod sheets;
+mod window_capture;
 
 use engine::{now, EXAMPLES};
 use http_body_util::{BodyExt, Full, Limited};
@@ -166,6 +167,7 @@ async fn open_browser_window(window: tauri::WebviewWindow, url: String) -> Resul
         url
     };
     let parsed = parse_web_url(&url)?;
+    window_capture::reset();
     window.state::<chrome::Chrome>().stop();
     window.state::<preview::Sharing>().stop();
     app.state::<mcp::Agent>().revoke();
@@ -216,18 +218,20 @@ async fn open_execution_window(
     window: tauri::WebviewWindow,
     id: Option<u64>,
     configure: Option<bool>,
+    windows: Option<bool>,
 ) -> Result<(), String> {
     if window.label() != "main" {
         return Err("请从 Echo 主窗口打开".into());
     }
     let app = window.app_handle().clone();
     let configure = configure.unwrap_or(false);
+    let windows = windows.unwrap_or(false);
     if let Some(window) = app.get_webview_window("execution") {
         window.unminimize().map_err(|e| e.to_string())?;
         window.show().map_err(|e| e.to_string())?;
         window
             .eval(format!(
-                "window.selectTask?.({}, {configure})",
+                "window.selectTask?.({}, {configure}, {windows})",
                 id.unwrap_or_default()
             ))
             .map_err(|e| e.to_string())?;
@@ -260,7 +264,9 @@ async fn open_execution_window(
     WebviewWindowBuilder::new(
         &app,
         "execution",
-        WebviewUrl::App(format!("execution.html?id={id}&configure={configure}").into()),
+        WebviewUrl::App(
+            format!("execution.html?id={id}&configure={configure}&windows={windows}").into(),
+        ),
     )
     .title("Echo · 自动化小窗")
     .inner_size(616., 518.)
@@ -339,6 +345,7 @@ fn main() {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 let chrome = w.state::<chrome::Chrome>();
                 if matches!(w.label(), "main" | "execution") {
+                    window_capture::reset();
                     w.state::<mcp::Agent>().revoke();
                     let _ = w.state::<recording::Recorder>().close();
                 }
@@ -361,6 +368,8 @@ fn main() {
             switch_window,
             export_document,
             open_browser_window,
+            window_capture::native_window,
+            window_capture::native_frame,
             chrome::open_chrome,
             chrome::stop_chrome,
             open_execution_window,

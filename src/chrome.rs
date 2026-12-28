@@ -1,5 +1,5 @@
 //! Chrome owns profile selection, permissions and the tab stream. Echo receives
-//! only images from the user's selected tab or application window on a short-lived loopback origin.
+//! only images from the user's selected tab on a short-lived loopback origin.
 use axum::{
     body::Bytes,
     extract::{DefaultBodyLimit, State},
@@ -30,7 +30,6 @@ pub struct Bridge {
     host: String,
     token: String,
     state: Mutex<Stream>,
-    desktop: bool,
 }
 #[derive(Default)]
 struct Stream {
@@ -85,10 +84,8 @@ impl Bridge {
     pub fn location(&self) -> Result<Value, String> {
         let mut s = self.state.lock().map_err(|_| "投屏状态不可用")?;
         s.expire();
-        Ok(
-            json!({"chrome":true,"desktop":self.desktop,"origin":self.id(&s),"sample":s.sample,
-            "live":s.frame.is_some(),"ended":s.ended}),
-        )
+        Ok(json!({"chrome":true,"origin":self.id(&s),"sample":s.sample,
+            "live":s.frame.is_some(),"ended":s.ended}))
     }
     pub fn frame(&self, id: &str) -> Result<Bytes, String> {
         let mut s = self.state.lock().map_err(|_| "投屏状态不可用")?;
@@ -162,7 +159,7 @@ async fn receive(
             if !body.starts_with(&[0xff, 0xd8, 0xff]) || !body.ends_with(&[0xff, 0xd9]) {
                 return Err(StatusCode::BAD_REQUEST);
             }
-            let sample = !bridge.desktop && headers.get("x-echo-sample").is_some_and(|h| h == "1");
+            let sample = headers.get("x-echo-sample").is_some_and(|h| h == "1");
             if sample != s.sample {
                 s.clear();
             }
@@ -287,12 +284,7 @@ fn launch(urls: &[String]) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn open_chrome(
-    window: WebviewWindow,
-    url: String,
-    existing: bool,
-    desktop: Option<bool>,
-) -> Result<(), String> {
+pub async fn open_chrome(window: WebviewWindow, url: String, existing: bool) -> Result<(), String> {
     if !matches!(window.label(), "execution" | "main") {
         return Err("请从 Echo 打开".into());
     }
@@ -306,10 +298,7 @@ pub async fn open_chrome(
     let mut random = [0; 32];
     getrandom::fill(&mut random).map_err(|_| "无法创建投屏连接")?;
     let token = URL_SAFE_NO_PAD.encode(random);
-    let desktop = desktop.unwrap_or(false);
-    let mode = if desktop {
-        "window"
-    } else if existing {
+    let mode = if existing {
         "tabs"
     } else if url.trim().is_empty() {
         "sample"
@@ -317,7 +306,7 @@ pub async fn open_chrome(
         "new"
     };
     let mut urls = vec![format!("http://{host}/?mode={mode}#{token}")];
-    if !existing && !desktop {
+    if !existing {
         urls.push(if mode == "sample" {
             format!("http://{host}/sales")
         } else {
@@ -327,7 +316,6 @@ pub async fn open_chrome(
     let bridge = Arc::new(Bridge {
         host,
         token,
-        desktop,
         state: Mutex::default(),
     });
     let (tx, rx) = oneshot::channel();
@@ -340,6 +328,7 @@ pub async fn open_chrome(
             .await;
     });
     launch(&urls)?;
+    crate::window_capture::reset();
     window.state::<crate::mcp::Agent>().revoke();
     let chrome = window.state::<Chrome>();
     chrome.stop();
@@ -366,7 +355,6 @@ mod tests {
         let bridge = Arc::new(Bridge {
             host: "127.0.0.1:43219".into(),
             token: "test-only".into(),
-            desktop: false,
             state: Mutex::default(),
         });
         let mut headers = HeaderMap::new();
@@ -430,24 +418,6 @@ mod tests {
             let _ = post(&headers).await.unwrap();
             assert_eq!(post(&headers).await.unwrap_err(), StatusCode::GONE);
         })
-    }
-
-    #[test]
-    fn desktop_windows_never_accept_demo_commands() {
-        let (mut bridge, mut headers) = session();
-        Arc::get_mut(&mut bridge).unwrap().desktop = true;
-        headers.insert("x-echo-sample", "1".parse().unwrap());
-        tauri::async_runtime::block_on(async {
-            let _ = receive(State(bridge.clone()), headers, Bytes::from_static(JPEG))
-                .await
-                .unwrap();
-            let loc = bridge.location().unwrap();
-            assert_eq!(loc["desktop"], true);
-            assert_eq!(loc["sample"], false);
-            let id = loc["origin"].as_str().unwrap();
-            assert!(bridge.frame(id).is_ok());
-            assert!(bridge.action(id, json!({"action":"click"})).await.is_err());
-        });
     }
 
     #[test]

@@ -78,3 +78,18 @@ header b{margin-right:4px}
 #grid input:focus{outline:2px solid #009660;outline-offset:-2px}
 #grid input.playing{outline:2px solid #fb9000;outline-offset:-2px}
 #bookPanel:not([hidden])+#recBadge{top:auto;left:auto;bottom:12px;right:14px;pointer-events:none;z-index:5}
+#windowPicker{width:min(560px,94vw)}
+#windowPicker nav b{flex:1}
+#windowPicker section{padding-top:3px}
+#windowSearch{margin:10px 0 12px}
+#windowItems{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;max-height:43vh;overflow:auto}
+#windowItems button{display:block;min-width:0;padding:5px;border:2px solid #e9ebed;text-align:left;border-radius:9px}
+#windowItems button[aria-pressed=true]{background:#edf9f5;border-color:#008467}
+#windowItems img{display:block;width:100%;aspect-ratio:1.68;background:#f1f4f5;object-fit:contain;border-radius:4px}
+#windowItems b,#windowItems span{display:block;overflow:hidden;text-overflow:ellipsis;padding:0 3px}
+#windowItems b{margin-top:5px;font-size:12px}
+#windowItems span,#windowNotice{font-size:11px;color:#58616e}
+#windowNotice{margin:10px 0 0}
+#systemPicker{margin-right:auto;color:#006653}
+#switchWindow{color:#006653;background:#e4f5ef}
+#emptyWindow{color:white;background:#146c57;border-color:#146c57}
