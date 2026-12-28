@@ -5,6 +5,7 @@ mod mcp;
 mod preview;
 mod recording;
 mod service;
+mod sheets;
 
 use engine::{now, EXAMPLES};
 use http_body_util::{BodyExt, Full, Limited};
@@ -366,6 +367,10 @@ fn main() {
             monitor_snapshot,
             mcp::agent_access,
             mcp::agent_sync,
+            sheets::sheet_demo,
+            sheets::sheet_open,
+            sheets::sheet_export,
+            sheets::sheet_frame,
             recording::movie,
             recording::save_program,
             recording::recordings,

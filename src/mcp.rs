@@ -95,7 +95,7 @@ impl Grant {
                     })
                     .collect();
                 return Ok(
-                    json!({"name":self.program.name,"demo":self.program.scope=="echo:sales","steps":lines,"inputs":self.inputs()}),
+                    json!({"name":self.program.name,"demo":self.program.scope=="echo:sales","environment":if self.program.scope.starts_with("xlsx:"){"xlsx"}else{"browser"},"steps":lines,"inputs":self.inputs()}),
                 );
             }
             "echo_run" if !running => {
@@ -279,10 +279,10 @@ fn forward(params: &Value) -> Result<Value, String> {
 }
 fn tools() -> Value {
     let list:Vec<_>=[
-        ("echo_program","Read the single approved browser program and required input names. Literal field values stay local."),
+        ("echo_program","Read the single approved browser or spreadsheet program and required input names. Literal field values stay local."),
         ("echo_status","Read current progress, pending request and grant lifetime."),
         ("echo_run","Queue the approved program in the bound PiP environment. May change site data. Poll echo_status for completion."),
-        ("echo_pause","Pause between browser steps."),
+        ("echo_pause","Pause between steps."),
         ("echo_resume","Continue a paused program."),
         ("echo_stop","Cancel remaining steps."),
     ].into_iter().map(|(name,description)|{

@@ -57,7 +57,12 @@ function buttons(){
  el('pickTab').hidden=!!page&&!page.ended
  el('sample').hidden=!!page&&!page.ended
  el('takeover').hidden=!!page?.ended
- el('share').hidden=cast&&!page.live
+ el('share').hidden=!!book||cast&&!page.live
+ el('exportBook').hidden=!book
+ el('exportBook').disabled=!!recording||running||granted
+ el('grid').inert=running||granted
+ if(book)el('takeover').hidden=!running&&!granted
+ if(page?.desktop)el('takeText').textContent='投屏控制页'
  el('start').disabled=!page||!lastFrame
  el('pause').hidden=!running
  const pauseLabel=paused?'继续':'暂停'
@@ -75,10 +80,20 @@ function resetPlan(){
  loaded=null
  custom=false
  plan=page?.sample?sampleSteps:'highlight body'
+ if(page?.sheet){
+  plan='highlight #A1'
+  el('job').textContent='Excel · '+book.name
+  el('browserBar').style.width='0%'
+  el('start').textContent='开始执行'
+  state('工作簿已打开','开始录制后编辑单元格，按回车确认')
+  return
+ }
  if(page?.chrome&&!page.sample){
   el('browserBar').style.width='0%'
   el('job').textContent=page.live?'Chrome 标签页 · 只读':'Chrome 画中画'
+  if(page.desktop)el('job').textContent='应用窗口 · 只读'
   if(page.ended)state('已结束','可重新选择来源','idle')
+  else if(page.desktop)state(page.live?'正在投屏':'等待选择',page.live?'在原应用中操作，可点录制保存画面':'请在 Chrome 中选择应用窗口')
   else if(page.live)state('正在投屏','在 Chrome 原标签页中操作')
   else state('等待选择','请在 Chrome 中确认标签页','idle')
   return
@@ -89,7 +104,7 @@ function resetPlan(){
  if(page)state('浏览器已连接',page.sample?'共 3 步　筛选华东区并生成订单明细':'点击右上角 ••• 编辑步骤')
 }
 function clearFrame(message){
- if(lastFrame)URL.revokeObjectURL(lastFrame)
+ if(lastFrame&&lastFrame!=='sheet')URL.revokeObjectURL(lastFrame)
  lastFrame=''
  el('preview').removeAttribute('src')
  el('preview').hidden=true
@@ -104,7 +119,8 @@ async function navigate(url,kind='new'){
  buttons()
  try{
   if(kind==='echo')await invoke('open_browser_window',{url})
-  else await invoke('open_chrome',{url:kind==='tabs'?'':url,existing:kind==='tabs'})
+  else await invoke('open_chrome',{url:kind==='tabs'?'':url,existing:kind==='tabs',desktop:kind==='desktop'})
+  if(book)leaveBook()
   pendingMode=el('source').open?el('intent').value:'view'
   el('source').close()
   targetKey=''
@@ -118,6 +134,7 @@ async function navigate(url,kind='new'){
 async function preview(){
  try{
   if(opening)return
+  if(book){await sheetPreview();return}
   const session=connection
   const next=await invoke('browser_location')
   if(opening||session!==connection)return
@@ -144,22 +161,22 @@ async function preview(){
    return
   }
   opened=true
-  const address=page.chrome?(page.sample?'Chrome  /  销售明细 · 华东 ERP':'Chrome  /  标签页投屏'):page.origin+page.path
+  const address=page.desktop?'应用窗口  /  Excel、WPS 等':page.chrome?(page.sample?'Chrome  /  销售明细 · 华东 ERP':'Chrome  /  标签页投屏'):page.origin+page.path
   if(el('browserAddress').textContent!==address)el('browserAddress').textContent=address
   if(page.chrome&&!page.live){
-   clearFrame(page.ended?'Chrome 投屏已结束':'在 Chrome 的「Echo · 选择 Chrome 标签页」中点选标签页，确认共享。投屏期间请保留控制页。')
+   clearFrame(page.ended?'投屏已结束':page.desktop?'在 Chrome 控制页点「选择应用窗口」，在「窗口」中选择 Excel、WPS 等应用。投屏期间请保留控制页。':'在 Chrome 的「Echo · 选择 Chrome 标签页」中点选标签页，确认共享。投屏期间请保留控制页。')
    return
   }
   const frame=await invoke('browser_frame',{origin:page.origin,revision:page.revision})
-  if(key!==targetKey||opening)return
+  if(key!==targetKey||opening||session!==connection)return
   const url=URL.createObjectURL(new Blob([frame],{type:'image/jpeg'}))
   el('preview').src=url
-  if(lastFrame)URL.revokeObjectURL(lastFrame)
+  if(lastFrame&&lastFrame!=='sheet')URL.revokeObjectURL(lastFrame)
   lastFrame=url
   el('empty').hidden=true
   el('preview').hidden=false
   await studioPreview()
- }catch(e){clearFrame(String(e))}
+ }catch(e){if(book)state('表格错误',String(e),'error');else clearFrame(String(e))}
  finally{buttons();setTimeout(preview,page?195:530)}
 }
 el('stopSample').onclick=el('endCast').onclick=async()=>{
@@ -177,6 +194,7 @@ el('share').onclick=async()=>{
 el('changePage').onclick=()=>showSource()
 el('sample').onclick=()=>navigate('')
 el('existing').onclick=el('pickTab').onclick=()=>navigate('','tabs')
+el('desktop').onclick=()=>navigate('','desktop')
 el('native').onclick=()=>navigate(el('url').value.trim(),'echo')
 el('navigate').onclick=()=>navigate(el('url').value.trim())
 el('url').onkeydown=e=>{if(e.key==='Enter')el(el('navigate').disabled?'native':'navigate').click()}
@@ -189,6 +207,8 @@ function tab(browser){
  if(!browser)refresh()
 }
 el('settings').onclick=()=>{
+ el('browserTab').textContent=book?'表格自动化':'浏览器自动化'
+ el('stepHelp').textContent=book?'fill #B2 | {{input1}}　 highlight #B2　 wait 500':'highlight 选择器　 click 选择器　 fill 选择器 | 文本　 wait 毫秒'
  el('steps').value=plan
  el('validation').textContent=''
  tab(true)
@@ -200,11 +220,12 @@ el('resetSteps').onclick=()=>{resetPlan();el('editor').close()}
 el('apply').onclick=()=>{
  try{
   const steps=parseSteps(el('steps').value)
+  if(book)steps.forEach(checkSheetStep)
   if(el('steps').value===plan){el('editor').close();return}
   loaded=null
   plan=el('steps').value
   custom=true
-  el('job').textContent='自定义浏览器任务'
+  el('job').textContent=book?'Excel · '+book.name:'自定义浏览器任务'
   el('browserBar').style.width='0%'
   el('start').textContent='开始执行'
   state('就绪','共 '+steps.length+' 步')
@@ -239,10 +260,10 @@ async function runPlan(inputs={}){
    progress.step=i+1
    const label=example?['填写华东区','查询销售订单','生成销售明细'][i]:
        step.action==='wait'?'等待 '+step.ms+' 毫秒':({click:'点击',fill:'填写',highlight:'定位'})[step.action]+' '+step.selector
-   state(page.chrome?'正在操作 Chrome':'正在操作独立浏览器','第 '+(i+1)+' / '+steps.length+' 步　'+label)
+   state(book?'正在填写表格':page.chrome?'正在操作 Chrome':'正在操作独立浏览器','第 '+(i+1)+' / '+steps.length+' 步　'+label)
    if(step.action==='wait'){
     if(!await waitReady(step.ms))return
-   }else{
+   }else if(book){sheetAction(step)}else{
     await invoke('browser_action',{origin,path,revision,action:step.action,selector:step.selector,value:step.value||''})
    }
    if(cancelled)return
@@ -258,13 +279,14 @@ async function runPlan(inputs={}){
 el('pause').onclick=()=>{
  paused=!paused
  progress.phase=paused?'paused':'running'
- el('state').textContent=paused?'已暂停':page?.chrome?'正在操作 Chrome':'正在操作独立浏览器'
+ el('state').textContent=paused?'已暂停':book?'正在填写表格':page?.chrome?'正在操作 Chrome':'正在操作独立浏览器'
  document.body.dataset.phase=paused?'paused':'live'
  buttons()
 }
 el('takeover').onclick=async()=>{
  cancelled=true
  if(granted)await disconnectAgent()
+ if(book){state('已接管','可继续编辑或导出副本','idle');return}
  try{await invoke('focus_browser');if(page?.chrome&&!page.sample)return;state('已接管','自动化已停止，可在浏览器中操作','idle')}
  catch(e){state('接管失败',String(e),'error')}
 }

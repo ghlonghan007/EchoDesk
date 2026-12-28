@@ -12,10 +12,16 @@
 </header>
 <main>
   <section class="address"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
-    <span id="browserAddress">Chrome</span><button id="stopSample" hidden>停止投屏</button><button id="changePage">选择环境</button>
+    <span id="browserAddress">Chrome</span><button id="exportBook" hidden>导出副本</button><button id="stopSample" hidden>停止投屏</button><button id="changePage">选择环境</button>
   </section>
   <div id="screen">
     <img id="preview" alt="可共享浏览器实时画面" hidden>
+    <section id="bookPanel" hidden>
+      <div class="bookTools"><b id="activeTab"></b><span id="cellInfo"></span>
+        <button id="prevRows" aria-label="上一页">‹</button><span id="rowRange"></span><button id="nextRows" aria-label="下一页">›</button>
+      </div>
+      <div id="grid"></div>
+    </section>
     <div id="recBadge" hidden></div>
     <div id="empty"><p id="hint">正在连接 Chrome…</p><button id="sample" hidden>新开 Chrome 窗口</button><button id="pickTab" hidden>选择已有标签页</button></div>
   </div>
@@ -32,7 +38,7 @@
   <section id="browserPanel">
     <label for="steps">每行一个步骤，点击可能提交网页数据</label>
     <textarea id="steps" spellcheck="false" maxlength="8192">highlight body</textarea>
-    <small>highlight 选择器　 click 选择器　 fill 选择器 | 文本　 wait 毫秒</small>
+    <small id="stepHelp">highlight 选择器　 click 选择器　 fill 选择器 | 文本　 wait 毫秒</small>
     <p id="validation" role="alert"></p>
     <div class="actions"><button id="resetSteps">恢复默认</button><button id="apply" class="primary">应用步骤</button></div>
   </section>
@@ -48,11 +54,25 @@
   <select id="intent"><option value="view">连接环境，手动启动</option><option value="both">录制操作和画面</option><option value="steps">只录制操作</option><option value="video">只录制画面 · MP4</option><option value="load">从录制库选择程序</option></select></div>
   <label for="url">网页地址 · 留空体验销售示例</label><input type="url" id="url" placeholder="https://">
   <div class="sources">
+    <button id="workbook">Excel 工作簿<span>.xlsx · 录制单元格操作</span></button>
+    <button id="desktop">应用窗口<span>Excel、WPS 等 · 投屏和录屏</span></button>
     <button id="navigate" class="primary">新开 Chrome 窗口<span>当前身份 · 示例支持操作</span></button>
     <button id="existing">选择已有标签页<span>Chrome · 可投屏和录屏</span></button>
     <button id="native">Echo 浏览器<span>独立登录 · 可录制和回放操作</span></button>
   </div>
-  <p id="urlError" role="alert"></p><small>普通 Chrome 网页仅支持投屏和录屏。录屏包含网页可见内容，请避开敏感信息。</small></section>
+  <p id="urlError" role="alert"></p><small>普通 Chrome 网页和应用窗口仅支持投屏和录屏。录屏会保存可见内容，请避开敏感信息。</small></section>
+</dialog>
+<dialog id="chooseBook">
+  <nav><b>Excel 工作簿</b><button class="close" aria-label="关闭">×</button></nav>
+  <section>
+    <div class="actions"><button id="demoBook">使用销售示例</button><button id="pickBook" class="primary">选择 .xlsx 文件</button></div>
+    <input id="bookFile" type="file" hidden accept=".xlsx">
+    <p id="bookName">请选择本机工作簿，最大 5 MB。</p>
+    <div class="setup"><label for="sheetList">工作表</label><select id="sheetList" disabled></select></div>
+    <small>在小窗里编辑 A1 至 Z500，公式显示原文。仅导出新副本，切换环境前请先导出。录屏会保存小窗可见内容。</small>
+    <p id="bookError" role="alert"></p>
+    <div class="actions"><button id="openBook" class="primary" disabled>打开工作表</button></div>
+  </section>
 </dialog>
 <dialog id="capture">
   <nav><b>录制当前环境</b><button class="close" aria-label="关闭">×</button></nav>
@@ -92,4 +112,4 @@
 </dialog>
 <dialog id="parameters"><nav><b>填写程序参数</b><button class="close" aria-label="关闭">×</button></nav>
 <section><div id="fields"></div><small>参数仅用于本次执行。</small><div class="actions"><button id="runWithInputs" class="primary">运行程序</button></div></section></dialog>
-<script src="execution.js"></script><script src="studio.js"></script></body></html>
+<script src="execution.js"></script><script src="sheet.js"></script><script src="studio.js"></script></body></html>

@@ -42,3 +42,8 @@ for(const [,src] of html.matchAll(/<script src="(.*?)"><\/script>/g))vm.runInCon
  assert.throws(()=>vm.runInContext("loadProgram({scope:'https://other.test',steps:'click #buy'})",context))
  console.log('Startup, source choice, recording controls and scope checks passed')
 })()
+
+assert.equal(vm.runInContext("decimal('00123')||decimal('=SUM(A1:A2)')||decimal('1234567890123456')",context),false)
+assert.equal(vm.runInContext("decimal('48')&&decimal('-2.35')&&validCell('Z500')&&!validCell('B501')",context),true)
+assert.equal(vm.runInContext("rangeBounds('B5:AB11').join(',')",context),'2,5,28,11')
+assert.throws(()=>vm.runInContext("checkSheetStep({action:'click',selector:'#exportBook'})",context))

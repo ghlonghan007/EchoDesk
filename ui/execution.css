@@ -55,3 +55,26 @@ header b{margin-right:4px}
 #source .sources button{padding-block:9px}
 #source small,#recHelp{display:block;line-height:1.6}
 @media(max-width:570px){header{gap:3px}header button{padding-inline:5px}header b{display:none}}
+#source{width:min(470px,94vw)}
+#source .sources{grid-template-columns:1fr 1fr;gap:7px}
+#source .sources button{flex-direction:column;align-items:flex-start;gap:3px;padding:8px 11px}
+#source .sources #native{grid-column:span 2;flex-direction:row;align-items:center}
+#source .sources #workbook,#exportBook{color:#076553;background:#e9f6ef;border:1px solid #c1e5d6}
+#source .sources #workbook:hover,#exportBook:hover{background:#d7f1e3}
+#bookPanel{position:absolute;inset:0;display:flex;flex-direction:column;background:white}
+.bookTools{display:flex;align-items:center;gap:8px;padding:5px 10px;background:#086454;color:#fff;font-size:12px}
+.bookTools button{background:#ffffff20;border:0;color:white;padding:1px 8px;font-size:15px}
+#activeTab,#bookName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#cellInfo{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#grid{flex:1;overflow:auto;min-height:0;scroll-padding:31px 0 0 39px}
+#grid table{border-spacing:0;font-size:12px;table-layout:fixed}
+#grid :is(th,td){padding:0;border-right:1px solid #dde3e4;border-bottom:1px solid #dde3e4}
+#grid th{background:#edf3f1;color:#4b655f;position:sticky;left:0;min-width:36px;z-index:1;font-weight:500;height:26px}
+#grid thead th{top:0;left:auto;z-index:2}
+#grid thead th:first-child{left:0;z-index:3}
+#grid input{margin:0;border:none;border-radius:0;padding:6px 7px;width:104px;background:transparent}
+#grid input:read-only{color:#47655e;background:#f4f8f6}
+#grid input.edited{background:#e4f6ed;color:#0d6244}
+#grid input:focus{outline:2px solid #009660;outline-offset:-2px}
+#grid input.playing{outline:2px solid #fb9000;outline-offset:-2px}
+#bookPanel:not([hidden])+#recBadge{top:auto;left:auto;bottom:12px;right:14px;pointer-events:none;z-index:5}

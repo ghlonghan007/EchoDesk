@@ -147,12 +147,26 @@ pub struct Program {
     pub scope: String,
     pub steps: String,
 }
+fn sheet_cell(arg: &str) -> bool {
+    arg.trim().strip_prefix('#').is_some_and(|cell| {
+        cell.as_bytes().first().is_some_and(u8::is_ascii_uppercase)
+            && !cell[1..].starts_with('0')
+            && cell[1..].bytes().all(|b| b.is_ascii_digit())
+            && cell[1..]
+                .parse::<u16>()
+                .is_ok_and(|v| (1..=500).contains(&v))
+    })
+}
 impl Program {
     pub fn validate(&self) -> Result<(), String> {
+        let sheet = self.scope.strip_prefix("xlsx:").is_some_and(|name| {
+            !name.is_empty() && name.chars().count() <= 31 && !name.contains(['\r', '\n'])
+        });
         if self.name.trim().is_empty()
             || self.name.chars().count() > 64
             || self.scope.len() > 2048
-            || (self.scope != "echo:sales"
+            || (!sheet
+                && self.scope != "echo:sales"
                 && !tauri::Url::parse(&self.scope).is_ok_and(|url| {
                     matches!(url.scheme(), "http" | "https")
                         && self.scope
@@ -169,8 +183,13 @@ impl Program {
             let valid = match op {
                 "wait" => arg.parse::<u32>().is_ok_and(|n| n <= 10000),
                 "fill" => arg.split_once('|').is_some_and(|(selector, value)| {
-                    !selector.trim().is_empty() && selector.len() <= 512 && value.len() <= 4096
+                    (!sheet || sheet_cell(selector))
+                        && !selector.trim().is_empty()
+                        && selector.len() <= 512
+                        && value.len() <= 4096
                 }),
+                "highlight" if sheet => sheet_cell(arg),
+                "click" if sheet => false,
                 "highlight" | "click" => !arg.trim().is_empty() && arg.len() <= 512,
                 _ => false,
             };
@@ -278,4 +297,28 @@ fn validates_saved_browser_steps() {
         assert!(check(invalid).is_err());
     }
     assert!(check("fill #region | {{input1}}\nwait 100\nclick #search").is_ok());
+}
+
+#[test]
+fn spreadsheet_programs_only_address_visible_grid_coordinates() {
+    let check = |s: &str| {
+        Program {
+            name: "Sales".into(),
+            scope: "xlsx:销售明细".into(),
+            steps: s.into(),
+        }
+        .validate()
+    };
+    assert!(check("fill #C2 | {{input1}}\nhighlight #Z500\nwait 500").is_ok());
+    for step in [
+        "click #export",
+        "fill #A0 | x",
+        "fill #AA1 | x",
+        "fill #Z501 | x",
+        "fill #a1 | x",
+        "fill #密码 | x",
+        "highlight body",
+    ] {
+        assert!(check(step).is_err());
+    }
 }

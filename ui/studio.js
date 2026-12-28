@@ -3,15 +3,15 @@
 let recording=null, loaded=null, pendingMode='view', draftScope='', progress={phase:'ready',step:0}
 let granted=false, syncing=false, grantKey='', grantConfig='', captureBusy=false
 const isControllable=()=>!!page&&(!page.chrome||page.sample)&&!!lastFrame
-const scope=()=>!page?'':page.sample?'echo:sales':page.chrome?'':page.origin+page.path
-const scopeName=s=>s==='echo:sales'?'华东 ERP · 销售示例':s
+const scope=()=>!page?'':page.sheet?'xlsx:'+book.name:page.sample?'echo:sales':page.chrome?'':page.origin+page.path
+const scopeName=s=>s.startsWith('xlsx:')?'Excel · '+s.slice(5):s==='echo:sales'?'华东 ERP · 销售示例':s
 const inputKey=step=>step.action==='fill'&&step.value.match(/^\{\{(input\d+)\}\}$/)?.[1]
 const clockText=ms=>new Date(ms).toLocaleString('zh-CN',{hour12:false})
 const error=(name,err)=>{el(name).textContent=String(err)}
 
 function sourceOptions(){
  const needsSteps=['steps','both','load'].includes(el('intent').value)
- el('existing').disabled=needsSteps
+ el('desktop').disabled=el('existing').disabled=needsSteps
  el('navigate').disabled=needsSteps&&!!el('url').value.trim()
  el('native').classList.toggle('primary',needsSteps)
  el('navigate').classList.toggle('primary',!needsSteps)
@@ -19,6 +19,10 @@ function sourceOptions(){
 el('intent').onchange=el('url').oninput=sourceOptions
 function showSource(){
  if(recording||running||opening||sharing||captureBusy)return
+ if(book){
+  const saved=book.saved||new Map()
+  if((saved.size!==book.changes.size||[...book.changes].some(([k,v])=>v!==saved.get(k)))&&!confirm('切换环境会放弃未导出的表格编辑。仍要切换吗？'))return
+ }
  el('urlError').textContent=''
  el('url').value=''
  el('intent').value='view'
@@ -60,13 +64,14 @@ async function studioPreview(){
   }
   await beginCapture(mode)
  }
- if(recording?.steps&&!captureBusy&&!recording.poll&&Date.now()-recording.checked>650){
+ if(!book&&recording?.steps&&!captureBusy&&!recording.poll&&Date.now()-recording.checked>650){
   const r=recording
   r.poll=collect(r,'poll').catch(e=>{r.issue=String(e)}).finally(()=>{r.poll=null})
  }
  if(recording?.issue||recording&&Date.now()-recording.start>1800000)await finishCapture(true)
 }
 async function collect(r,mode){
+ if(r.origin.startsWith('sheet:'))return
  const data=await invoke('collect_steps',{origin:r.origin,path:r.path,revision:r.revision,mode})
  if(!Array.isArray(data?.steps)||!data.steps.every(s=>typeof s==='string'&&!/[\r\n]/.test(s)))throw Error('录制回执无效')
  r.lines.push(...data.steps.slice(0,30-r.lines.length))
@@ -89,6 +94,7 @@ async function beginCapture(mode){
   badge()
   el('capture').close()
   if(r.steps){
+   if(book){state('正在录制表格','填写单元格并按回车，完成后停止录制');return}
    state('正在录制操作','切到目标网页演示操作，完成后停止录制')
    await invoke('focus_browser').catch(()=>{})
   }
@@ -126,14 +132,14 @@ el('record').onclick=()=>{
  if(recording)return finishCapture()
  const can=isControllable()&&!running&&!granted
  el('both').disabled=el('stepsOnly').disabled=!can
- el('recHelp').textContent=(can?'操作录制只记录点击与已确认的表单变更，普通网页输入会变为参数。':'当前仅支持录屏。使用 Echo 浏览器或新开的 Chrome 销售示例可录制操作。')+'录屏含网页可见内容，请避开敏感信息。最长 30 分钟，操作最多 30 步。'
+ el('recHelp').textContent=book?'按回车确认单元格修改。填写值会替换成参数，录屏会保存小窗可见内容。最多 30 步或 30 分钟。':(can?'操作录制只记录点击与已确认的表单变更，普通网页输入会变为参数。':'当前仅支持录屏。使用 Echo 浏览器或新开的 Chrome 销售示例可录制操作。')+'录屏含网页可见内容，请避开敏感信息。最长 30 分钟，操作最多 30 步。'
  error('recError','')
  el('capture').showModal()
 }
 for(const [id,mode] of [['both','both'],['stepsOnly','steps'],['videoOnly','video']])el(id).onclick=()=>beginCapture(mode)
 function review(r,result){
  draftScope=r.scope
- el('programName').value=(scopeName(r.scope)==='华东 ERP · 销售示例'?'销售明细':'网页操作')+' '+clockText(r.start)
+ el('programName').value=r.scope.startsWith('xlsx:')?'表格填写 '+clockText(r.start):(scopeName(r.scope)==='华东 ERP · 销售示例'?'销售明细':'网页操作')+' '+clockText(r.start)
  el('summary').textContent=result+' · '+scopeName(r.scope)
  el('programSteps').value=r.lines.join('\n')
  el('saveLoad').disabled=scope()!==r.scope
@@ -142,20 +148,22 @@ function review(r,result){
 }
 function loadProgram(program){
  if(!isControllable()||program.scope!==scope())throw Error('请先切换至 '+scopeName(program.scope)+' 对应的可操作环境')
- parseSteps(program.steps)
+ const steps=parseSteps(program.steps)
+ if(book)steps.forEach(checkSheetStep)
  loaded=program
  plan=program.steps
  custom=true
  el('job').textContent=program.name
  el('browserBar').style.width='0%'
  el('start').textContent='开始执行'
- state('程序已载入','共 '+parseSteps(plan).length+' 步 · 可直接运行或授权 MCP')
+ state('程序已载入','共 '+steps.length+' 步 · 可直接运行或授权 MCP')
 }
 async function save(load){
  try{
   const program={name:el('programName').value.trim(),scope:draftScope,steps:el('programSteps').value.trim()}
   if(!program.name)throw Error('请输入程序名称')
-  parseSteps(program.steps)
+  const steps=parseSteps(program.steps)
+  if(book)steps.forEach(checkSheetStep)
   await invoke('save_program',{program})
   if(load)loadProgram(program)
   else state('已保存','在录制库中载入程序')
@@ -216,9 +224,11 @@ el('runWithInputs').onclick=()=>{
  runPlan(inputs)
 }
 
+const browserGrantHelp=el('agentHelp').textContent
 function showGrant(){
+ el('agentHelp').textContent=book?'授权后，本机当前用户的 MCP 客户端可查看这些步骤并反复填写指定单元格。仅修改小窗内的工作副本。接管或断开后可手动导出，授权 15 分钟后失效。':browserGrantHelp
  const program=loaded?.name||el('job').textContent
- el('agentProgram').textContent=program+' · '+scopeName(scope())
+ el('agentProgram').textContent=program+' · '+scopeName(scope())+(book?' · '+book.file:'')
  el('agentPlan').textContent=plan
  el('grant').textContent=granted?'MCP 已开':'MCP'
  el('config').hidden=!granted
@@ -248,7 +258,8 @@ el('authorize').onclick=async()=>{
  if(!isControllable()||running||recording)return
  try{
   const program={name:loaded?.name||el('job').textContent,scope:scope(),steps:plan.trim()}
-  parseSteps(program.steps)
+  const steps=parseSteps(program.steps)
+  if(book)steps.forEach(checkSheetStep)
   grantKey=targetKey
   grantConfig=JSON.stringify(await invoke('agent_access',{program}),null,2)
   granted=true

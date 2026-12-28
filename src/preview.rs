@@ -15,7 +15,7 @@ use tauri::{Manager, WebviewWindow};
 use tokio::sync::oneshot;
 
 #[cfg(target_os = "macos")]
-async fn capture(browser: WebviewWindow) -> Result<Bytes, String> {
+pub(crate) async fn capture(browser: WebviewWindow) -> Result<Bytes, String> {
     use std::ffi::c_void;
     extern "C" {
         fn echo_frame(
@@ -50,7 +50,7 @@ async fn capture(browser: WebviewWindow) -> Result<Bytes, String> {
 }
 
 #[cfg(not(target_os = "macos"))]
-async fn capture(_: WebviewWindow) -> Result<Bytes, String> {
+pub(crate) async fn capture(_: WebviewWindow) -> Result<Bytes, String> {
     Err("当前平台不支持实时预览".into())
 }
 
