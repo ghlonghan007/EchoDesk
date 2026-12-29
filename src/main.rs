@@ -106,7 +106,9 @@ async fn ensure_service() -> Result<(), String> {
 #[tauri::command]
 async fn bootstrap() -> Result<Value, String> {
     ensure_service().await?;
-    call(json!({"cmd":"bootstrap"})).await
+    let mut boot = call(json!({"cmd":"bootstrap"})).await?;
+    boot["taskProfile"] = json!(address());
+    Ok(boot)
 }
 #[tauri::command]
 async fn snapshot(window: tauri::WebviewWindow, revision: u64) -> Result<Value, String> {
@@ -370,7 +372,10 @@ fn main() {
             open_browser_window,
             window_capture::native_window,
             window_capture::native_frame,
+            window_capture::native_control,
             chrome::open_chrome,
+            chrome::pair_chrome,
+            chrome::reveal_extension,
             chrome::stop_chrome,
             open_execution_window,
             monitor_snapshot,

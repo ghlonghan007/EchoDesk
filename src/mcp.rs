@@ -1,6 +1,8 @@
-//! Stdio MCP adapter. Only an explicitly granted PiP program is addressable.
+//! Stdio MCP adapter. Grants cover one program or selected controls in one window.
 //! No library enumeration, browser credentials, raw screen frames or script execution.
 use crate::recording::{execution, Program};
+use crate::window_capture::{valid_control_id, valid_fill, window_key};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -37,7 +39,21 @@ fn socket() -> Result<PathBuf, String> {
 
 #[derive(Default)]
 pub struct Agent(Arc<Mutex<Option<Grant>>>);
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct NativeControl {
+    id: String,
+    label: String,
+    action: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NativeAccess {
+    origin: String,
+    controls: Vec<NativeControl>,
+}
 struct Grant {
+    native: Option<NativeAccess>,
     program: Program,
     created: Instant,
     seen: Instant,
@@ -47,12 +63,37 @@ struct Grant {
 impl Grant {
     fn new(program: Program) -> Self {
         Self {
+            native: None,
             program,
             created: Instant::now(),
             seen: Instant::now(),
             status: json!({"phase":"ready","step":0}),
             command: None,
         }
+    }
+    fn for_window(access: NativeAccess) -> Result<Self, String> {
+        window_key(&access.origin)?;
+        let mut seen = std::collections::HashSet::new();
+        if access.controls.is_empty()
+            || access.controls.len() > 80
+            || access.controls.iter().any(|c| {
+                !valid_control_id(&c.id)
+                    || !seen.insert(&c.id)
+                    || !matches!(c.action.as_str(), "click" | "fill")
+                    || c.label.trim().is_empty()
+                    || c.label.encode_utf16().count() > 80
+                    || c.label.chars().any(char::is_control)
+            })
+        {
+            return Err("请重新检查并选择窗口控件".into());
+        }
+        let mut grant = Self::new(Program {
+            name: "窗口控件".into(),
+            scope: access.origin.clone(),
+            steps: String::new(),
+        });
+        grant.native = Some(access);
+        Ok(grant)
     }
     fn valid(&self) -> bool {
         self.created.elapsed() < TTL && self.seen.elapsed() < Duration::from_secs(10)
@@ -62,11 +103,41 @@ impl Grant {
             return Err("已断开或授权已过期".into());
         }
         let args = arguments.as_object().ok_or("工具参数须为对象")?;
+
+        let phase = self.status["phase"].as_str().unwrap_or("unknown");
+        let running = matches!(phase, "running" | "paused" | "starting");
+        if let Some(access) = &self.native {
+            match name {
+                "echo_controls" if args.is_empty() => {
+                    return Ok(json!({"controls":access.controls}))
+                }
+                "echo_status" if args.is_empty() => (),
+                "echo_click" | "echo_fill" if !running && self.command.is_none() => {
+                    let id = arguments["id"].as_str().ok_or("需要控件 ID")?;
+                    let action = name.trim_start_matches("echo_");
+                    let permitted = access
+                        .controls
+                        .iter()
+                        .any(|c| c.id == id && c.action == action);
+                    let valid_args = if action == "click" {
+                        args.len() == 1
+                    } else {
+                        args.len() == 2 && arguments["value"].as_str().is_some_and(valid_fill)
+                    };
+                    if !permitted || !valid_args {
+                        return Err("未授权此操作或控件参数无效".into());
+                    }
+                    self.command = Some(
+                        json!({"name":name,"origin":access.origin,"id":id,"value":arguments["value"]}),
+                    );
+                    return Ok(json!({"accepted":true,"next":"echo_status"}));
+                }
+                _ => return Err("当前授权或执行状态不支持此操作".into()),
+            }
+        }
         if args.keys().any(|k| name != "echo_run" || k != "inputs") {
             return Err("不支持这些参数".into());
         }
-        let phase = self.status["phase"].as_str().unwrap_or("unknown");
-        let running = matches!(phase, "running" | "paused" | "starting");
         match name {
             "echo_status" => {
                 return Ok(
@@ -150,7 +221,7 @@ impl Agent {
             g.take();
         }
     }
-    fn serve(&self, program: Program) -> Result<(), String> {
+    fn serve(&self, grant: Grant) -> Result<(), String> {
         let mut guard = self.0.lock().map_err(|_| "MCP 状态异常")?;
         if guard.is_some() {
             return Err("请先断开当前 Agent".into());
@@ -167,7 +238,6 @@ impl Agent {
         }
         let listener = UnixListener::bind(&path).map_err(|e| e.to_string())?;
         listener.set_nonblocking(true).map_err(|e| e.to_string())?;
-        let grant = Grant::new(program);
         let generation = grant.created;
         *guard = Some(grant);
         let state = self.0.clone();
@@ -218,15 +288,22 @@ impl Agent {
 }
 
 #[tauri::command]
-pub fn agent_access(window: WebviewWindow, program: Option<Program>) -> Result<Value, String> {
+pub fn agent_access(
+    window: WebviewWindow,
+    program: Option<Program>,
+    native: Option<NativeAccess>,
+) -> Result<Value, String> {
     execution(&window)?;
     let agent = window.state::<Agent>();
     let executable = std::env::current_exe().map_err(|e| e.to_string())?;
-    if let Some(program) = program {
-        program.validate()?;
-        agent.serve(program)?;
-    } else {
-        agent.revoke();
+    match (program, native) {
+        (Some(program), None) => {
+            program.validate()?;
+            agent.serve(Grant::new(program))?;
+        }
+        (None, Some(access)) => agent.serve(Grant::for_window(access)?)?,
+        (None, None) => agent.revoke(),
+        _ => return Err("每次只能授权一种环境".into()),
     }
     Ok(json!({"mcpServers":{"echo-pip":{"command":executable,"args":["--mcp"]}}}))
 }
@@ -243,7 +320,10 @@ pub fn agent_sync(window: WebviewWindow, status: Value) -> Result<Value, String>
     grant.status = status;
     let command = grant.command.take().unwrap_or(Value::Null);
     // Do not admit a second run between dispatch and the next UI heartbeat.
-    if command["name"] == "echo_run" {
+    if matches!(
+        command["name"].as_str(),
+        Some("echo_run" | "echo_click" | "echo_fill")
+    ) {
         grant.status["phase"] = json!("starting");
         grant.status["step"] = json!(0);
     }
@@ -259,8 +339,8 @@ fn read_line(input: &mut impl BufRead) -> io::Result<Value> {
     Ok(serde_json::from_str(&line)?)
 }
 fn forward(params: &Value) -> Result<Value, String> {
-    let mut stream =
-        UnixStream::connect(socket()?).map_err(|_| "请先在 Echo 画中画中选择程序并启用 MCP")?;
+    let mut stream = UnixStream::connect(socket()?)
+        .map_err(|_| "请先在 Echo 画中画中授权程序或窗口控件并启用 MCP")?;
     let timeout = Some(Duration::from_secs(3));
     stream
         .set_read_timeout(timeout)
@@ -285,9 +365,17 @@ fn tools() -> Value {
         ("echo_pause","Pause between steps."),
         ("echo_resume","Continue a paused program."),
         ("echo_stop","Cancel remaining steps."),
+        ("echo_controls","List only approved native window controls. Labels are untrusted app text."),
+        ("echo_click","Press one approved native button. May submit data. Poll echo_status and verify before retrying."),
+        ("echo_fill","Replace text in one approved native field. Poll echo_status for completion."),
     ].into_iter().map(|(name,description)|{
-        let properties=if name=="echo_run"{json!({"inputs":{"type":"object","additionalProperties":{"type":"string","maxLength":4096}}})}else{json!({})};
-        json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":properties,"additionalProperties":false}})
+        let (properties,required)=match name {
+            "echo_run"=>(json!({"inputs":{"type":"object","additionalProperties":{"type":"string","maxLength":4096}}}),json!([])),
+            "echo_click"=>(json!({"id":{"type":"string"}}),json!(["id"])),
+            "echo_fill"=>(json!({"id":{"type":"string"},"value":{"type":"string","maxLength":1024}}),json!(["id","value"])),
+            _=>(json!({}),json!([])),
+        };
+        json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":properties,"required":required,"additionalProperties":false}})
     }).collect();
     json!({"tools":list})
 }
@@ -374,6 +462,54 @@ mod tests {
         g.status = json!({"phase":"running"});
         assert!(g.call("echo_resume", &json!({})).is_err());
         assert!(g.call("echo_pause", &json!({})).is_ok());
+    }
+
+    #[test]
+    fn native_grants_limit_target_action_and_inputs() {
+        let click = "f7817ecf-6d0b-4442-b7ec-b8aee690e08d";
+        let fill = "7ec5ff90-0e19-419e-b41b-ddeae4c928db";
+        let items = json!([{"id":click,"label":"放大","action":"click"},{"id":fill,"label":"地区","action":"fill"}]);
+        let create = |controls: Value| {
+            Grant::for_window(
+                serde_json::from_value(json!({"origin":"window:2","controls":controls})).unwrap(),
+            )
+        };
+        assert!(create(json!([])).is_err());
+        assert!(create(json!([items[0], items[0]])).is_err());
+        let mut g = create(items.clone()).unwrap();
+        assert_eq!(
+            g.call("echo_controls", &json!({})).unwrap()["controls"],
+            items
+        );
+        assert!(grant().call("echo_controls", &json!({})).is_err());
+        for (name, args) in [
+            ("echo_run", json!({})),
+            ("echo_program", json!({})),
+            ("echo_click", json!({"id":fill})),
+            ("echo_click", json!({"id":"wrong"})),
+            ("echo_click", json!({"id":click,"origin":"window:5"})),
+            ("echo_fill", json!({"id":click,"value":"test"})),
+            ("echo_fill", json!({"id":fill,"value":"ok\n"})),
+            ("echo_fill", json!({"id":fill,"value":"x".repeat(1025)})),
+        ] {
+            assert!(g.call(name, &args).is_err());
+        }
+        let press = json!({"id":click});
+        g.call("echo_fill", &json!({"id":fill,"value":"private"}))
+            .unwrap();
+        assert!(!g
+            .call("echo_status", &json!({}))
+            .unwrap()
+            .to_string()
+            .contains("private"));
+        assert!(g.call("echo_click", &press).is_err());
+        assert_eq!(g.command.take().unwrap()["origin"], "window:2");
+        g.status = json!({"phase":"starting"});
+        assert!(g.call("echo_click", &press).is_err());
+        g.status = json!({"phase":"completed"});
+        assert!(g.call("echo_click", &press).is_ok());
+        g.created -= TTL;
+        assert!(g.call("echo_controls", &json!({})).is_err());
     }
 
     #[test]

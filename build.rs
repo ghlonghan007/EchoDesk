@@ -3,6 +3,7 @@ fn main() {
         println!("cargo:rerun-if-changed=src/preview.m");
         println!("cargo:rerun-if-changed=src/movie.m");
         println!("cargo:rerun-if-changed=src/window_capture.m");
+        println!("cargo:rerun-if-changed=src/native_controls.h");
         println!("cargo:rustc-link-arg=-Wl,-weak_framework,ScreenCaptureKit");
         for framework in [
             "CoreImage",
@@ -11,6 +12,7 @@ fn main() {
             "CoreMedia",
             "ImageIO",
             "CoreGraphics",
+            "ApplicationServices",
         ] {
             println!("cargo:rustc-link-lib=framework={framework}");
         }

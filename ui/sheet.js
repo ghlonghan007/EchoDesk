@@ -1,73 +1,6 @@
 // Only the chosen workbook lives in the PiP. The agent sees addresses and input
 // names, never the underlying XML. Changes stay in memory until export.
 let book=null, choice=null, pickingBook=false
-const sheetRef=/^([A-Z])([1-9]\d{0,2})$/
-const validCell=ref=>sheetRef.test(ref)&&Number(ref.slice(1))<=500
-const xmlList=(root,name)=>Array.from(root.getElementsByTagNameNS('*',name))
-function parseXML(text){
- const doc=new DOMParser().parseFromString(text,'application/xml')
- if(doc.getElementsByTagName('parsererror').length)throw Error('无法解析工作表 XML')
- return doc
-}
-function sheetChoices(parts){
- const rels=new Map(xmlList(parseXML(parts['xl/_rels/workbook.xml.rels']),'Relationship')
-  .map(r=>[r.getAttribute('Id'),r.getAttribute('Target')]))
- return xmlList(parseXML(parts['xl/workbook.xml']),'sheet')
- .filter(s=>!['hidden','veryHidden'].includes(s.getAttribute('state')))
- .map(s=>{
-  const path=rels.get(s.getAttribute('r:id')||Array.from(s.attributes).find(a=>a.localName==='id')?.value)
-  return {name:s.getAttribute('name'),key:path?.startsWith('/')?path.slice(1):'xl/'+path}
- }).filter(s=>s.key.startsWith('xl/worksheets/')&&parts[s.key])
-}
-function rangeBounds(ref){
- const match=/^([A-Z]{1,3})([1-9]\d{0,6}):([A-Z]{1,3})([1-9]\d{0,6})$/.exec(ref)
- if(!match)throw Error('无法识别受保护的单元格范围')
- return [columnNumber(match[1]),+match[2],columnNumber(match[3]),+match[4]]
-}
-function readSheet(source,tab){
- const xml=parseXML(source.parts[tab.key]),body=xmlList(xml,'sheetData')[0]
- if(!body||xmlList(xml,'sheetProtection').length)throw Error('不支持受保护或无数据区的工作表')
- const text=element=>xmlList(element,'t').map(t=>t.textContent).join('')
- const shared=source.parts['xl/sharedStrings.xml']
- const strings=shared?xmlList(parseXML(shared),'si').map(text):[]
- const cells=new Map(),locked=new Set()
- for(const c of xmlList(body,'c')){
-  const ref=c.getAttribute('r')
-  if(!validCell(ref))continue
-  const type=c.getAttribute('t'),formula=xmlList(c,'f')[0],v=xmlList(c,'v')[0]?.textContent||''
-  const value=formula?'='+formula.textContent:type==='inlineStr'?text(c):type==='s'?strings[+v]??'':v
-  if(formula||['e','b','d'].includes(type)||/[\r\n]/.test(value))locked.add(ref)
-  cells.set(ref,{value,node:c})
- }
- // Keep merged and array formula ranges read-only, including blank cells.
- const ranges=[...xmlList(xml,'mergeCell'),...xmlList(body,'f').filter(f=>f.getAttribute('t')==='array')]
- if(ranges.length>5000)throw Error('工作表包含过多合并或数组单元格')
- let budget=200000
- for(const range of ranges){
-  const ref=range.getAttribute('ref')
-  if(/^[A-Z]{1,3}[1-9]\d*$/.test(ref)){if(validCell(ref))locked.add(ref);continue}
-  const [left,top,right,bottom]=rangeBounds(ref)
-  for(let col=left;col<=Math.min(26,right);col++){
-   for(let row=top;row<=Math.min(500,bottom);row++){
-    if(--budget<0)throw Error('工作表结构过于复杂')
-    locked.add(String.fromCharCode(64+col)+row)
-   }
-  }
- }
- // Never reveal hidden rows/columns in the PiP, screenshots or workbook recordings.
- const hidden=node=>['1','true'].includes(node.getAttribute('hidden'))
- const hiddenRows=new Set(xmlList(body,'row').filter(hidden).map(row=>Number(row.getAttribute('r'))))
- const hiddenCols=new Set()
- for(const node of xmlList(xml,'col').filter(hidden)){
-  for(let col=Math.max(1,+node.getAttribute('min'));col<=Math.min(26,+node.getAttribute('max'));col++)hiddenCols.add(col)
- }
- for(let col=1;col<=26;col++)for(let row=1;row<=500;row++){
-  if(!hiddenRows.has(row)&&!hiddenCols.has(col))continue
-  const ref=String.fromCharCode(64+col)+row
-  cells.delete(ref);locked.add(ref)
- }
- return {...tab,data:source.data,file:source.file,xml,body,cells,locked,changes:new Map(),offset:0}
-}
 function displayCell(ref){
  return book.changes.get(ref)??book.cells.get(ref)?.value??''
 }
@@ -82,28 +15,25 @@ function gridPage(offset){
   const tr=body.insertRow(),th=document.createElement('th')
   th.textContent=row;tr.append(th)
   for(const col of cols){
-   const ref=col+row,input=document.createElement('input')
-   input.setAttribute('aria-label',ref)
-   input.id='cell-'+ref
-   input.value=displayCell(ref)
-   input.maxLength=1024
-   input.autocomplete='off'
-   input.spellcheck=false
-   input.readOnly=book.locked.has(ref)
-   input.classList.toggle('edited',book.changes.has(ref))
-   input.onfocus=()=>{el('cellInfo').textContent=ref+(input.readOnly?' · 只读':'')}
-   input.onchange=()=>{
-    if(input.readOnly||running||granted){input.value=displayCell(ref);return}
-    writeCell(ref,input.value)
-    if(recording?.steps){
-     const r=recording
-     if(r.lines.length<30)r.lines.push('fill #'+ref+' | {{input'+(r.lines.length+1)+'}}')
-     else r.skipped++
-     badge()
+   const ref=col+row,cell=tr.insertCell()
+   cell.id='cell-'+ref
+   cell.tabIndex=0
+   cell.textContent=displayCell(ref)
+   cell.setAttribute('aria-label',ref)
+   cell.setAttribute('aria-readonly',String(book.locked.has(ref)))
+   cell.classList.toggle('edited',book.changes.has(ref))
+   cell.onfocus=()=>{el('cellInfo').textContent=ref+(book.locked.has(ref)?' · 只读':'')}
+   cell.onclick=()=>editCell(cell,ref)
+   cell.onkeydown=e=>{
+    if(e.target!==cell||e.ctrlKey||e.metaKey||e.altKey)return
+    if(e.key==='Enter'||e.key==='F2'){
+     e.preventDefault()
+     editCell(cell,ref)
+    }else if(e.key.length===1&&!book.locked.has(ref)){
+     e.preventDefault()
+     editCell(cell,ref,e.key)
     }
    }
-   input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur();el('cell-'+col+(row+1))?.focus()}}
-   tr.insertCell().append(input)
   }
  }
  el('grid').replaceChildren(table)
@@ -112,13 +42,50 @@ function gridPage(offset){
  el('prevRows').disabled=book.offset===0
  el('nextRows').disabled=book.offset===450
 }
+function editCell(cell,ref,initial){
+ if(!book||book.locked.has(ref)||running||granted||cell.firstElementChild)return
+ const sheet=book,input=document.createElement('input')
+ input.value=initial??displayCell(ref)
+ input.setAttribute('aria-label','编辑 '+ref)
+ input.maxLength=1024
+ input.autocomplete='off'
+ input.spellcheck=false
+ let cancel=false
+ input.onblur=()=>{
+  if(book!==sheet)return
+  const changed=input.value!==displayCell(ref)
+  cell.textContent=displayCell(ref)
+  if(cancel||!changed||running||granted)return
+  try{writeCell(ref,input.value)}
+  catch(e){state('无法填写',e.message,'error');return}
+  if(recording?.steps){
+   const r=recording
+   if(r.lines.length<30)r.lines.push('fill #'+ref+' | {{input'+(r.lines.length+1)+'}}')
+   else r.skipped++
+   badge()
+  }
+ }
+ input.onkeydown=e=>{
+  if(e.isComposing||!['Enter','Escape','Tab'].includes(e.key))return
+  e.preventDefault()
+  cancel=e.key==='Escape'
+  const next=e.key==='Tab'?cell.parentElement.cells[cell.cellIndex+(e.shiftKey?-1:1)]:
+   e.key==='Enter'?el('cell-'+ref[0]+(Number(ref.slice(1))+1)):cell
+  input.blur()
+  const target=next?.tagName==='TD'?next:cell
+  target.focus()
+ }
+ cell.replaceChildren(input)
+ input.focus()
+ if(initial===undefined)input.select()
+}
 function writeCell(ref,value){
  if(typeof value!=='string'||/[\x00-\x1F]/.test(value))throw Error('不支持控制字符或多行输入')
  if(!validCell(ref)||book.locked.has(ref))throw Error('无法填写 '+ref+'，请检查单元格是否可编辑')
  if(value===(book.cells.get(ref)?.value??''))book.changes.delete(ref)
  else book.changes.set(ref,value)
- const input=el('cell-'+ref)
- if(input){input.value=value;input.classList.toggle('edited',book.changes.has(ref))}
+ const cell=el('cell-'+ref)
+ if(cell){cell.textContent=value;cell.classList.toggle('edited',book.changes.has(ref))}
  el('cellInfo').textContent=ref+' · 已修改 '+book.changes.size+' 格'
 }
 function checkSheetStep(step){
@@ -137,53 +104,6 @@ function sheetAction(step){
  setTimeout(()=>input.classList.remove('playing'),1300)
  if(step.action==='fill')writeCell(ref,step.value)
 }
-function columnNumber(ref){
- let n=0
- for(const c of ref.match(/^[A-Z]+/)?.[0]||'')n=n*26+c.charCodeAt(0)-64
- return n
-}
-function decimal(value){
- return /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value)&&value.replace(/\D/g,'').length<=15
-}
-function patchedXML(sheet){
- // Clone for export so undoing a previously exported edit restores the original.
- const doc=sheet.xml.cloneNode(true),data=xmlList(doc,'sheetData')[0]
- const create=name=>doc.createElementNS(data.namespaceURI,name)
- const rows=new Map(xmlList(data,'row').map(n=>[Number(n.getAttribute('r')),n]))
- for(const [ref,value] of sheet.changes){
-  const index=Number(ref.slice(1))
-  let row=rows.get(index)
-  if(!row){
-   row=create('row');row.setAttribute('r',index)
-   data.insertBefore(row,Array.from(data.children).find(n=>Number(n.getAttribute('r'))>index)||null)
-   rows.set(index,row)
-  }
-  row.removeAttribute('spans')
-  let cell=Array.from(row.children).find(n=>n.getAttribute('r')===ref)
-  if(!cell){
-   cell=create('c');cell.setAttribute('r',ref)
-   row.insertBefore(cell,Array.from(row.children).find(n=>n.localName!=='c'||columnNumber(n.getAttribute('r'))>columnNumber(ref))||null)
-  }
-  cell.replaceChildren()
-  cell.removeAttribute('t')
-  if(!value)continue
-  if(/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(value))throw Error(ref+' 包含无效字符')
-  if(decimal(value)){
-   const v=create('v');v.textContent=value;cell.append(v)
-  }else{
-   // Treat leading =, +, @ and similar user input as literal text.
-   cell.setAttribute('t','inlineStr')
-   const is=create('is'),t=create('t')
-   t.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve')
-   t.textContent=value;is.append(t);cell.append(is)
-  }
- }
- if(sheet.changes.size){
-  xmlList(doc,'dimension')[0]?.remove()
-  for(const f of xmlList(data,'f'))xmlList(f.parentNode,'v')[0]?.remove()
- }
- return new XMLSerializer().serializeToString(doc)
-}
 el('exportBook').onclick=async()=>{
  if(!book||running||recording||granted)return
  try{
@@ -198,10 +118,13 @@ el('prevRows').onclick=()=>gridPage(book.offset-50)
 el('nextRows').onclick=()=>gridPage(book.offset+50)
 el('workbook').onclick=()=>{
  choice=null
- el('bookName').textContent='请选择本机工作簿，最大 5 MB。'
+ el('bookName').textContent='选择本机工作簿，最大 5 MB。'
+ el('sheetChoice').hidden=el('openBook').hidden=true
  el('sheetList').replaceChildren()
  el('sheetList').disabled=el('openBook').disabled=true
  error('bookError','')
+ el('source').close()
+ el('chooseBook').returnValue=''
  el('chooseBook').showModal()
 }
 el('pickBook').onclick=()=>{el('bookFile').value='';el('bookFile').click()}
@@ -214,6 +137,7 @@ async function chooseFile(file){
  error('bookError','')
  const list=el('sheetList')
  list.replaceChildren()
+ el('sheetChoice').hidden=el('openBook').hidden=true
  list.disabled=el('openBook').disabled=el('pickBook').disabled=el('demoBook').disabled=true
  try{
   if(file&&(!/\.xlsx$/i.test(file.name)||file.size>5*1024*1024))throw Error('请选择不超过 5 MB 的 .xlsx')
@@ -228,11 +152,17 @@ async function chooseFile(file){
   for(const tab of tabs)list.add(new Option(tab.name,tab.key))
   choice={file:file?.name||'销售示例.xlsx',data,parts,tabs}
   el('bookName').textContent=choice.file
+  el('sheetChoice').hidden=tabs.length===1
+  el('openBook').hidden=false
   list.disabled=el('openBook').disabled=false
  }catch(e){error('bookError',e)}
  finally{pickingBook=false;el('pickBook').disabled=el('demoBook').disabled=false}
 }
-el('chooseBook').onclose=()=>{choice=null;el('bookFile').value=''}
+el('chooseBook').onclose=()=>{
+ choice=null
+ el('bookFile').value=''
+ if(el('chooseBook').returnValue!=='opened')el('source').showModal()
+}
 el('openBook').onclick=async()=>{
  if(!choice||opening||running||recording||sharing)return
  opening=true
@@ -255,8 +185,7 @@ el('openBook').onclick=async()=>{
   gridPage(0)
   resetPlan()
   pendingMode=el('intent').value
-  el('chooseBook').close()
-  el('source').close()
+  el('chooseBook').close('opened')
  }catch(e){error('bookError',e)}
  finally{opening=false;buttons()}
 }

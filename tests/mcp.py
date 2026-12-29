@@ -45,7 +45,9 @@ try:
     assert rpc("initialize", dict(protocolVersion=version, capabilities={},
                                   clientInfo=dict(name="test", version="1")))["protocolVersion"] == version
     rpc("notifications/initialized", notification=True)
-    assert len(rpc("tools/list")["tools"]) == 6
+    tools = {tool["name"]: tool["inputSchema"] for tool in rpc("tools/list")["tools"]}
+    assert len(tools) == 9 and tools["echo_fill"]["required"] == ["id", "value"]
+    assert tools["echo_click"]["required"] == ["id"]
     if "--live-demo" in sys.argv:
         program = call("program")
         assert program["demo"] and program["name"].startswith("销售明细 ")
@@ -65,7 +67,8 @@ try:
                 call("resume")
                 wait("completed")
     if "--disconnected" in sys.argv:
-        call("status", denied=True)
+        for name in ("status", "controls", "click", "fill"):
+            call(name, denied=True)
     print("MCP OK")
 finally:
     server.stdin.close()

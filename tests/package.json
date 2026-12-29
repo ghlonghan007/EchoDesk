@@ -1,0 +1,13 @@
+{
+  "name": "echo-desktop-tests",
+  "private": true,
+  "scripts": {
+    "test": "npm run unit && npm run ui",
+    "unit": "node --test browser_steps.cjs native_window.cjs recorder.cjs studio.cjs window_cast.cjs workspace.cjs",
+    "ui": "node e2e/chat_tasks.cjs && node e2e/pip_interface.cjs"
+  },
+  "devDependencies": {
+    "fflate": "0.8.4",
+    "playwright": "1.58.2"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Echo · 标签页助手",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "description": "授权 Echo 在指定网页录制和回放操作。页面变更即断开。",
+  "action": { "default_title": "Echo 标签页助手", "default_popup": "popup.html" },
+  "background": { "service_worker": "worker.js" },
+  "permissions": ["activeTab", "scripting", "tabCapture", "offscreen"],
+  "host_permissions": ["http://127.0.0.1/*"]
+}

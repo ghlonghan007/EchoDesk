@@ -21,6 +21,7 @@ trap 'rm -rf "$stage"' EXIT
 app="$stage/Echo.app"
 contents="$app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources"
+./package-extension.sh "$contents/Resources/Echo Chrome"
 cp target/release/echo-desktop "$contents/MacOS/echo-desktop"
 cat > "$contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -32,8 +33,8 @@ cat > "$contents/Info.plist" <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleExecutable</key><string>echo-desktop</string>
 <key>CFBundleIconFile</key><string>Echo.icns</string>
-<key>CFBundleShortVersionString</key><string>0.7.0</string>
-<key>CFBundleVersion</key><string>9</string>
+<key>CFBundleShortVersionString</key><string>0.10.0</string>
+<key>CFBundleVersion</key><string>13</string>
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
@@ -68,7 +69,7 @@ ditto -c -k --keepParent --norsrc "$app" "$archive"
 verify_dir="$stage/extracted"
 ditto -x -k "$archive" "$verify_dir"
 codesign --verify --strict --verbose=2 "$verify_dir/Echo.app"
-digest=$(shasum -a 256 "$contents/MacOS/echo-desktop" | cut -d ' ' -f 1)
+digest=$(shasum -a 256 "$archive" | cut -d ' ' -f 1)
 local_app="$builds/$digest/Echo.app"
 mkdir -p "$builds/$digest"
 if [[ ! -e "$local_app" ]]; then

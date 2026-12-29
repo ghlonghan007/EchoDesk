@@ -48,29 +48,37 @@ function state(label,message,phase='live'){
  el('browserStep').textContent=el('browserStep').title=message
 }
 function buttons(){
- const desktop=!!page?.desktop,cast=!!page?.chrome,watch=desktop||cast&&!page.sample
- el('start').hidden=running||watch
- el('endCast').hidden=!watch||page.ended
- el('stopSample').hidden=!cast||!page.sample
+ const desktop=!!page?.desktop,cast=!!page?.chrome,watch=desktop||cast&&!page.sample&&!(page.extension&&page.live)
+ const pairing=page?.extension&&!page.live&&!page.ended
+ el('pairing').hidden=!pairing
+ if(pairing)el('empty').hidden=true
+ if(!opening&&!pairing&&el('pairCode').value)el('pairCode').value=''
+ const idle=!page||!!page.ended
+ el('emptySource').hidden=!idle
+ el('browserAddress').hidden=idle||desktop||pairing
+ el('start').hidden=idle||running||watch||granted||!!recording?.steps||!!book&&!custom
+ el('endCast').hidden=!watch||idle
+ el('stopSample').hidden=!cast||watch
+ const disconnectLabel=page?.extension?'断开连接':'停止投屏'
+ if(el('stopSample').textContent!==disconnectLabel)el('stopSample').textContent=disconnectLabel
  el('endCast').disabled=el('stopSample').disabled=opening
- el('takeText').textContent=watch?'回到 Chrome':'接管'
- el('pickTab').hidden=!!page&&!page.ended
- el('sample').hidden=!!page&&!page.ended
- el('takeover').hidden=!!page?.ended
- el('share').hidden=!!book||cast&&!page.live
- el('exportBook').hidden=!book
+ el('takeText').textContent=watch&&!desktop?'回到 Chrome':'接管'
+ const backToChrome=watch&&!desktop&&!page?.extension
+ const canTakeOver=running||granted||backToChrome||page?.sample&&progress.phase==='completed'
+ el('takeover').hidden=idle||!canTakeOver
+ el('share').hidden=sharing||idle||desktop||!!book||cast&&!page.live
+ el('endShare').hidden=!sharing
+ el('exportBook').hidden=!book||running||!!recording||granted
  el('exportBook').disabled=!!recording||running||granted
  el('grid').inert=running||granted
- if(book)el('takeover').hidden=!running&&!granted
- el('switchWindow').hidden=!desktop||page.ended
+ el('switchWindow').hidden=!desktop||idle
  el('switchWindow').disabled=opening||!!recording||captureBusy
- el('emptyWindow').hidden=!!page&&!page.ended
- el('settings').hidden=el('grant').hidden=desktop
- if(desktop){
-  el('share').hidden=el('takeover').hidden=true
-  el('sample').hidden=el('pickTab').hidden=true
- }
- const stopLabel=desktop?'停止共享':'停止投屏'
+ el('returnBrowser').hidden=idle||desktop||!!book||watch||!!page?.extension||running||granted||!el('takeover').hidden
+ el('settings').hidden=idle||watch
+ el('grant').hidden=!granted&&!isControllable()
+ el('controls').hidden=!desktop||idle||granted
+ el('controls').disabled=!lastFrame||!page?.live||opening||captureBusy
+ const stopLabel=desktop?'停止共享':page?.extension?'取消配对':'停止投屏'
  if(el('endCast').textContent!==stopLabel)el('endCast').textContent=stopLabel
  el('start').disabled=!page||!lastFrame
  el('pause').hidden=!running
@@ -78,14 +86,39 @@ function buttons(){
  if(el('pause').textContent!==pauseLabel)el('pause').textContent=pauseLabel
  el('takeover').disabled=!page
  el('share').disabled=!sharing&&(!page||!lastFrame)
- const shareLabel=sharing?'停止共享':cast?'只读观看页':'共享画面'
+ const shareLabel=cast?'只读观看页':'共享画面'
  if(el('share').textContent!==shareLabel)el('share').textContent=shareLabel
- el('share').classList.toggle('live',sharing)
  el('settings').disabled=running||watch
  el('changePage').disabled=running||sharing||opening||!!recording||captureBusy
  studioButtons()
+ el('record').hidden=!recording&&(!page||!lastFrame||idle)
+ el('more').hidden=!Array.from(el('moreItems').children).some(b=>!b.hidden&&!b.disabled)
+ if(el('more').hidden&&!el('moreItems').hidden)toggleMore(false)
 }
+function expandSection(button,section,open){
+ el(section).hidden=!open
+ el(button).setAttribute('aria-expanded',String(open))
+}
+el('extensionToggle').onclick=()=>expandSection('extensionToggle','extensionSteps',el('extensionSteps').hidden)
+function toggleMore(open){
+ expandSection('moreToggle','moreItems',open)
+}
+el('moreToggle').onclick=()=>toggleMore(el('moreItems').hidden)
+document.onclick=e=>{
+ if(!el('moreItems').hidden&&!e.target.closest('#moreToggle'))toggleMore(false)
+}
+document.onkeydown=e=>{
+ if(e.key==='Escape'&&!el('moreItems').hidden){
+  toggleMore(false)
+  el('moreToggle').focus()
+ }
+}
+el('more').onfocusout=e=>{
+ if(e.relatedTarget&&!el('more').contains(e.relatedTarget))toggleMore(false)
+}
+el('returnBrowser').onclick=()=>invoke('focus_browser').catch(e=>state('无法返回浏览器',String(e),'error'))
 function resetPlan(){
+ progress={phase:'ready',step:0}
  loaded=null
  custom=false
  plan=page?.sample?sampleSteps:'highlight body'
@@ -101,11 +134,18 @@ function resetPlan(){
   el('browserBar').style.width='0%'
   el('job').textContent=page.title||page.name||'应用窗口'
   if(page.ended)state('已停止共享',page.message,'idle')
-  else if(page.live)state('正在共享窗口','在原应用中操作 · 可录制画面')
+  else if(page.live)state('正在共享窗口','只读预览')
   else state('等待窗口',page.message,'idle')
   return
  }
- if(page?.chrome&&!page.sample){
+ if(page?.extension&&!page.live){
+  el('job').textContent='Chrome 后台操作'
+  el('browserBar').style.width='0%'
+  if(page.ended)state('已断开','请重新选择环境并配对','idle')
+  else state('等待配对','仅授权当前页面，刷新或跳转后自动断开','idle')
+  return
+ }
+ if(page?.chrome&&!page.sample&&!page.extension){
   el('browserBar').style.width='0%'
   el('job').textContent=page.live?'Chrome 标签页 · 只读':'Chrome 画中画'
   if(page.ended)state('已结束','可重新选择来源','idle')
@@ -116,7 +156,12 @@ function resetPlan(){
  el('job').textContent=!page?'画中画':page.sample?'华东区销售日报':'浏览器自动化'
  el('browserBar').style.width='0%'
  el('start').textContent='开始执行'
- if(page)state('浏览器已连接',page.sample?'共 3 步　筛选华东区并生成订单明细':'点击右上角 ••• 编辑步骤')
+ if(page?.extension){
+  el('job').textContent='Chrome 后台操作'
+  state('页面已授权','可录制操作、载入程序或编辑步骤')
+  return
+ }
+ if(page)state('浏览器已连接',page.sample?'共 3 步　筛选华东区并生成订单明细':'在「•••」中编辑步骤')
 }
 function clearFrame(message){
  if(lastFrame&&lastFrame!=='sheet')URL.revokeObjectURL(lastFrame)
@@ -133,7 +178,11 @@ async function navigate(url,kind='new'){
  connection++
  buttons()
  try{
-  if(kind==='echo')await invoke('open_browser_window',{url})
+  if(kind==='paired'){
+   el('pairCode').value=await invoke('pair_chrome')
+   el('pairHelp').textContent=''
+   expandSection('extensionToggle','extensionSteps',false)
+  }else if(kind==='echo')await invoke('open_browser_window',{url})
   else await invoke('open_chrome',{url:kind==='tabs'?'':url,existing:kind==='tabs'})
   nativeActive=false
   if(book)leaveBook()
@@ -141,6 +190,7 @@ async function navigate(url,kind='new'){
   el('source').close()
   targetKey=''
   opened=true
+  if(kind==='paired')page={chrome:true,extension:true,live:false}
   clearFrame('正在加载网页…')
  }catch(e){
   el('urlError').textContent=el('hint').textContent=String(e)
@@ -160,6 +210,7 @@ async function preview(){
   if(key!==targetKey){
    if(running)cancelled=true
    if(granted)await disconnectAgent()
+   else if(controlSession)await releaseControls()
    if(recording&&!(page?.desktop&&!page.ended&&recording.origin===page.origin))await finishCapture(!page?.ended)
    if(page?.ended)pendingMode='view'
    if(el('parameters').open)el('parameters').close()
@@ -178,7 +229,7 @@ async function preview(){
    return
   }
   opened=true
-  const address=page.desktop?'共享窗口  /  '+page.name:page.chrome?(page.sample?'Chrome  /  销售明细 · 华东 ERP':'Chrome  /  标签页投屏'):page.origin+page.path
+  const address=page.desktop?'共享窗口  /  '+page.name:page.extension?'Chrome  /  '+(page.site||'后台操作'):page.chrome?(page.sample?'Chrome  /  销售明细 · 华东 ERP':'Chrome  /  标签页投屏'):page.origin+page.path
   if(el('browserAddress').textContent!==address)el('browserAddress').textContent=address
   if(page.desktop&&!page.live){
    clearFrame(page.message)
@@ -186,6 +237,10 @@ async function preview(){
    return
   }
   if(page.chrome&&!page.live){
+   if(page.extension){
+    clearFrame(page.ended?'配对已过期或页面已断开。请重新选择「Chrome 后台操作」。':'等待配对')
+    return
+   }
    clearFrame(page.ended?'投屏已结束':'在 Chrome 的「Echo · 选择 Chrome 标签页」中点选标签页，确认共享。投屏期间请保留控制页。')
    return
   }
@@ -206,26 +261,43 @@ el('stopSample').onclick=el('endCast').onclick=async()=>{
  try{
   if(page?.desktop){
    connection++
+   if(granted)await disconnectAgent()
+   else if(controlSession)await releaseControls()
    await nativeCall('stop')
    clearFrame('共享已结束')
    if(recording)await finishCapture()
-  }else{await invoke('stop_chrome');clearFrame('已停止投屏')}
+  }else{
+   if(granted)await disconnectAgent()
+   if(recording)await finishCapture()
+   await invoke('stop_chrome')
+   clearFrame('已停止投屏')
+  }
  }
  catch(e){state('断开失败',String(e),'error')}
 }
-el('share').onclick=async()=>{
+el('endShare').onclick=el('share').onclick=async()=>{
  if(switching)return
  switching=true
  try{await invoke('share_browser',{enabled:!sharing,origin:page?.origin||''});sharing=!sharing}
  catch(e){state('共享失败',String(e),'error')}
  finally{switching=false;buttons()}
 }
-el('changePage').onclick=()=>showSource()
-el('sample').onclick=()=>navigate('')
-el('existing').onclick=el('pickTab').onclick=()=>navigate('','tabs')
-el('native').onclick=()=>navigate(el('url').value.trim(),'echo')
-el('navigate').onclick=()=>navigate(el('url').value.trim())
-el('url').onkeydown=e=>{if(e.key==='Enter')el(el('navigate').disabled?'native':'navigate').click()}
+el('changePage').onclick=el('emptySource').onclick=()=>showSource()
+el('existing').onclick=()=>navigate('','tabs')
+el('pairedTab').onclick=()=>navigate('','paired')
+el('copyPair').onclick=()=>{
+ const input=el('pairCode')
+ input.focus()
+ input.select()
+ let copied=false
+ try{copied=document.execCommand('copy')}catch{}
+ el('pairHelp').textContent=copied?'已复制，请只粘贴到 Echo 标签页助手。':'配对码已选中，请按 ⌘C 复制。'
+}
+el('revealExtension').onclick=()=>invoke('reveal_extension').catch(e=>{el('pairHelp').textContent=String(e)})
+el('native').onclick=()=>sourceView('echo')
+el('navigate').onclick=()=>sourceView('new')
+el('openWeb').onclick=()=>navigate(el('url').value.trim(),sourceMode)
+el('url').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!el('openWeb').disabled)el('openWeb').click()}
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 function tab(browser){
  el('browserPanel').hidden=!browser
@@ -314,6 +386,12 @@ el('pause').onclick=()=>{
 el('takeover').onclick=async()=>{
  cancelled=true
  if(granted)await disconnectAgent()
+ if(page?.desktop){state('已接管','已撤销窗口操作授权，继续只读预览','idle');return}
+ if(page?.extension){
+  if(recording)await finishCapture()
+  await el('endCast').onclick()
+  return
+ }
  if(book){state('已接管','可继续编辑或导出副本','idle');return}
  try{await invoke('focus_browser');if(page?.chrome&&!page.sample)return;state('已接管','自动化已停止，可在浏览器中操作','idle')}
  catch(e){state('接管失败',String(e),'error')}

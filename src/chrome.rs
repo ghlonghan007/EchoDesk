@@ -1,5 +1,5 @@
 //! Chrome owns profile selection, permissions and the tab stream. Echo receives
-//! only images from the user's selected tab on a short-lived loopback origin.
+//! images from a selected tab. Control requires a separate opt-in session.
 use axum::{
     body::Bytes,
     extract::{DefaultBodyLimit, State},
@@ -29,11 +29,19 @@ struct Connection {
 pub struct Bridge {
     host: String,
     token: String,
+    pairing_deadline: Option<Instant>,
     state: Mutex<Stream>,
+}
+struct PairedTab {
+    client: String,
+    secret: String,
+    scope: String,
+    connected: Instant,
 }
 #[derive(Default)]
 struct Stream {
     frame: Option<(Instant, Bytes)>,
+    paired: Option<PairedTab>,
     sample: bool,
     generation: u64,
     next_id: u64,
@@ -47,12 +55,23 @@ struct Step {
 }
 impl Stream {
     fn clear(&mut self) {
+        if self.paired.take().is_some() {
+            self.ended = true;
+        }
         self.frame = None;
         self.sample = false;
         self.pending = None;
         self.generation += 1;
     }
     fn expire(&mut self) {
+        if self.frame.is_none()
+            && self
+                .paired
+                .as_ref()
+                .is_some_and(|p| p.connected.elapsed() > Duration::from_secs(10))
+        {
+            self.clear();
+        }
         if self
             .frame
             .as_ref()
@@ -84,8 +103,18 @@ impl Bridge {
     pub fn location(&self) -> Result<Value, String> {
         let mut s = self.state.lock().map_err(|_| "投屏状态不可用")?;
         s.expire();
-        Ok(json!({"chrome":true,"origin":self.id(&s),"sample":s.sample,
-            "live":s.frame.is_some(),"ended":s.ended}))
+        if s.paired.is_none()
+            && self
+                .pairing_deadline
+                .is_some_and(|deadline| Instant::now() >= deadline)
+        {
+            s.ended = true;
+        }
+        Ok(
+            json!({"chrome":true,"extension":self.pairing_deadline.is_some(),
+            "site":s.paired.as_ref().map(|p| &p.scope),"origin":self.id(&s),"sample":s.sample,
+            "live":s.frame.is_some(),"ended":s.ended}),
+        )
     }
     pub fn frame(&self, id: &str) -> Result<Bytes, String> {
         let mut s = self.state.lock().map_err(|_| "投屏状态不可用")?;
@@ -103,8 +132,14 @@ impl Bridge {
         {
             let mut s = self.state.lock().map_err(|_| "投屏状态不可用")?;
             s.expire();
-            if !s.sample || self.id(&s) != id {
+            if (!s.sample && s.paired.is_none()) || s.frame.is_none() || self.id(&s) != id {
                 return Err("此 Chrome 标签页仅支持观看".into());
+            }
+            if s.pending
+                .as_ref()
+                .is_some_and(|p| !p.reply.is_closed() && p.expires > Instant::now())
+            {
+                return Err("已有步骤正在执行".into());
             }
             s.next_id += 1;
             s.pending = Some(Step {
@@ -136,30 +171,83 @@ async fn receive(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Json<Value>, StatusCode> {
-    if !bridge.authorized(&headers) {
-        return Err(StatusCode::FORBIDDEN);
-    }
-    let mut s = bridge
-        .state
-        .lock()
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    if s.ended {
-        return Err(StatusCode::GONE);
-    }
     let kind = headers
         .get("x-echo-event")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
+    let mut s = bridge
+        .state
+        .lock()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    s.expire();
+    if let Some(deadline) = bridge.pairing_deadline {
+        let client = headers
+            .get(header::ORIGIN)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        let token = headers
+            .get("x-echo-cast")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        if headers
+            .get(header::HOST)
+            .is_none_or(|v| v != bridge.host.as_str())
+            || !client
+                .strip_prefix("chrome-extension://")
+                .is_some_and(|id| id.len() == 32 && id.bytes().all(|b| (b'a'..=b'p').contains(&b)))
+        {
+            return Err(StatusCode::FORBIDDEN);
+        }
+        if s.ended {
+            return Err(StatusCode::GONE);
+        }
+        if kind == "pair" {
+            if s.paired.is_some() || Instant::now() >= deadline || token != bridge.token {
+                return Err(StatusCode::FORBIDDEN);
+            }
+            let scope = std::str::from_utf8(&body).map_err(|_| StatusCode::BAD_REQUEST)?;
+            let url = crate::parse_web_url(scope).map_err(|_| StatusCode::BAD_REQUEST)?;
+            if scope.len() > 2048
+                || scope != format!("{}{}", url.origin().ascii_serialization(), url.path())
+            {
+                return Err(StatusCode::BAD_REQUEST);
+            }
+            let mut random = [0; 32];
+            getrandom::fill(&mut random).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            let secret = URL_SAFE_NO_PAD.encode(random);
+            s.paired = Some(PairedTab {
+                client: client.into(),
+                secret: secret.clone(),
+                scope: scope.into(),
+                connected: Instant::now(),
+            });
+            s.generation += 1;
+            return Ok(Json(json!({"secret":secret})));
+        }
+        if !s
+            .paired
+            .as_ref()
+            .is_some_and(|tab| tab.secret == token && tab.client == client)
+        {
+            return Err(StatusCode::FORBIDDEN);
+        }
+    } else if !bridge.authorized(&headers) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    if s.ended {
+        return Err(StatusCode::GONE);
+    }
     match kind {
         "stop" | "end" => {
             s.clear();
-            s.ended = kind == "end";
+            s.ended |= kind == "end";
         }
         "frame" => {
             if !body.starts_with(&[0xff, 0xd8, 0xff]) || !body.ends_with(&[0xff, 0xd9]) {
                 return Err(StatusCode::BAD_REQUEST);
             }
-            let sample = headers.get("x-echo-sample").is_some_and(|h| h == "1");
+            let sample =
+                s.paired.is_none() && headers.get("x-echo-sample").is_some_and(|h| h == "1");
             if sample != s.sample {
                 s.clear();
             }
@@ -206,6 +294,13 @@ fn routes(bridge: Arc<Bridge>) -> Router {
         [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")];
     const CSS: [(header::HeaderName, &str); 1] =
         [(header::CONTENT_TYPE, "text/css; charset=utf-8")];
+    if bridge.pairing_deadline.is_some() {
+        return Router::new()
+            .route("/cast", post(receive))
+            .layer(DefaultBodyLimit::max(1024 * 1024))
+            .layer(middleware::from_fn(protect))
+            .with_state(bridge);
+    }
     Router::new()
         .route(
             "/",
@@ -288,6 +383,73 @@ pub async fn open_chrome(window: WebviewWindow, url: String, existing: bool) -> 
     if !matches!(window.label(), "execution" | "main") {
         return Err("请从 Echo 打开".into());
     }
+    connect(window, url, existing, false).await.map(|_| ())
+}
+
+#[tauri::command]
+pub async fn pair_chrome(window: WebviewWindow) -> Result<String, String> {
+    crate::recording::task_host(&window)?;
+    connect(window, String::new(), true, true).await
+}
+
+#[tauri::command]
+pub fn reveal_extension(window: WebviewWindow) -> Result<(), String> {
+    crate::recording::execution(&window)?;
+    let folder = std::env::current_exe()
+        .ok()
+        .and_then(|exe| {
+            exe.parent()?
+                .parent()
+                .map(|p| p.join("Resources/Echo Chrome"))
+        })
+        .filter(|p| p.join("manifest.json").is_file())
+        .ok_or("请使用已打包的 Echo 打开扩展目录")?;
+    // Chrome may add metadata to unpacked extensions. Keep that outside the signed bundle.
+    let dest = window
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join(env!("CARGO_PKG_VERSION"))
+        .join("Echo Chrome");
+    std::fs::create_dir_all(&dest).map_err(|e| e.to_string())?;
+    for file in [
+        "manifest.json",
+        "page.js",
+        "worker.js",
+        "popup.js",
+        "popup.html",
+        "stream.js",
+        "stream.html",
+    ] {
+        let source = std::fs::read(folder.join(file)).map_err(|e| e.to_string())?;
+        let output = dest.join(file);
+        if output.exists() {
+            if std::fs::read(&output).map_err(|e| e.to_string())? != source {
+                return Err("扩展目录有本地改动，请先移走旧目录".into());
+            }
+        } else {
+            use std::io::Write;
+            std::fs::File::create_new(output)
+                .and_then(|mut f| f.write_all(&source))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    Command::new("/usr/bin/open")
+        .arg("-R")
+        .arg(dest)
+        .status()
+        .ok()
+        .filter(|s| s.success())
+        .map(|_| ())
+        .ok_or("无法显示扩展目录".into())
+}
+
+async fn connect(
+    window: WebviewWindow,
+    url: String,
+    existing: bool,
+    extension: bool,
+) -> Result<String, String> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .map_err(|e| e.to_string())?;
@@ -313,7 +475,13 @@ pub async fn open_chrome(window: WebviewWindow, url: String, existing: bool) -> 
             crate::parse_web_url(&url)?.to_string()
         });
     }
+    let code = format!(
+        "{}.{}",
+        listener.local_addr().map_err(|e| e.to_string())?.port(),
+        token
+    );
     let bridge = Arc::new(Bridge {
+        pairing_deadline: extension.then(|| Instant::now() + Duration::from_secs(180)),
         host,
         token,
         state: Mutex::default(),
@@ -327,21 +495,21 @@ pub async fn open_chrome(window: WebviewWindow, url: String, existing: bool) -> 
             })
             .await;
     });
-    launch(&urls)?;
+    if !extension {
+        launch(&urls)?;
+    }
     crate::window_capture::reset();
     window.state::<crate::mcp::Agent>().revoke();
     let chrome = window.state::<Chrome>();
     chrome.stop();
     window.state::<crate::preview::Sharing>().stop();
     *chrome.0.lock().map_err(|_| "投屏不可用")? = Some(Connection { bridge, _close: tx });
-    Ok(())
+    Ok(code)
 }
 
 #[tauri::command]
 pub fn stop_chrome(window: WebviewWindow) -> Result<(), String> {
-    if window.label() != "execution" {
-        return Err("请从画中画停止".into());
-    }
+    crate::recording::task_host(&window)?;
     window.state::<Chrome>().stop();
     window.state::<crate::preview::Sharing>().stop();
     Ok(())
@@ -355,6 +523,7 @@ mod tests {
         let bridge = Arc::new(Bridge {
             host: "127.0.0.1:43219".into(),
             token: "test-only".into(),
+            pairing_deadline: None,
             state: Mutex::default(),
         });
         let mut headers = HeaderMap::new();
@@ -367,6 +536,101 @@ mod tests {
         headers.insert("x-echo-event", "frame".parse().unwrap());
         (bridge, headers)
     }
+    fn extension_session() -> (Arc<Bridge>, HeaderMap) {
+        let (mut bridge, mut headers) = session();
+        Arc::get_mut(&mut bridge).unwrap().pairing_deadline =
+            Some(Instant::now() + Duration::from_secs(30));
+        headers.insert(
+            header::ORIGIN,
+            "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                .parse()
+                .unwrap(),
+        );
+        headers.insert("x-echo-event", "pair".parse().unwrap());
+        (bridge, headers)
+    }
+
+    #[test]
+    fn extension_code_only_pairs_once_and_is_not_an_action_token() {
+        tauri::async_runtime::block_on(async {
+            let (bridge, mut h) = extension_session();
+            let post = |h: &HeaderMap, bytes: &'static [u8]| {
+                receive(State(bridge.clone()), h.clone(), Bytes::from_static(bytes))
+            };
+            let site = b"https://example.test/orders";
+            let mut site_headers = h.clone();
+            site_headers.insert(header::ORIGIN, "https://example.test".parse().unwrap());
+            assert_eq!(
+                post(&site_headers, site).await.unwrap_err(),
+                StatusCode::FORBIDDEN
+            );
+            assert_eq!(
+                post(&h, b"https://example.test/orders?private=1")
+                    .await
+                    .unwrap_err(),
+                StatusCode::BAD_REQUEST
+            );
+            let Json(reply) = post(&h, site).await.unwrap();
+            assert_eq!(post(&h, site).await.unwrap_err(), StatusCode::FORBIDDEN);
+            h.insert("x-echo-event", "frame".parse().unwrap());
+            assert_eq!(post(&h, JPEG).await.unwrap_err(), StatusCode::FORBIDDEN);
+            h.insert(
+                "x-echo-cast",
+                reply["secret"].as_str().unwrap().parse().unwrap(),
+            );
+            let mut wrong = h.clone();
+            wrong.insert(
+                header::ORIGIN,
+                "chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                    .parse()
+                    .unwrap(),
+            );
+            assert_eq!(post(&wrong, JPEG).await.unwrap_err(), StatusCode::FORBIDDEN);
+            let _ = post(&h, JPEG).await.unwrap();
+            let loc = bridge.location().unwrap();
+            assert_eq!(loc["site"], "https://example.test/orders");
+            assert_eq!(loc["sample"], false);
+            let id = loc["origin"].as_str().unwrap().to_owned();
+            let target = bridge.clone();
+            let run = tokio::spawn(async move {
+                target
+                    .action(&id, json!({"action":"click","selector":"#submit"}))
+                    .await
+            });
+            tokio::time::timeout(Duration::from_secs(2), async {
+                while bridge.state.lock().unwrap().pending.is_none() {
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await
+            .unwrap();
+            let Json(request) = post(&h, JPEG).await.unwrap();
+            assert_eq!(request["args"]["selector"], "#submit");
+            assert!(post(&h, JPEG).await.unwrap().0["args"].is_null());
+            h.insert("x-echo-event", "reply".parse().unwrap());
+            let _ = post(&h, br#"{"id":1,"result":"ok"}"#).await.unwrap();
+            assert_eq!(run.await.unwrap().unwrap(), "ok");
+            bridge.state.lock().unwrap().frame.as_mut().unwrap().0 -= Duration::from_secs(6);
+            h.insert("x-echo-event", "frame".parse().unwrap());
+            assert_eq!(post(&h, JPEG).await.unwrap_err(), StatusCode::GONE);
+            assert_eq!(bridge.location().unwrap()["ended"], true);
+        });
+    }
+
+    #[test]
+    fn expired_pairing_rejects_even_a_correct_code() {
+        let (mut bridge, headers) = extension_session();
+        Arc::get_mut(&mut bridge).unwrap().pairing_deadline =
+            Some(Instant::now() - Duration::from_secs(1));
+        let result = tauri::async_runtime::block_on(receive(
+            State(bridge.clone()),
+            headers,
+            Bytes::from_static(b"https://example.test/"),
+        ));
+        assert_eq!(result.unwrap_err(), StatusCode::FORBIDDEN);
+        assert_eq!(bridge.location().unwrap()["ended"], true);
+    }
+
     const JPEG: &[u8] = &[0xff, 0xd8, 0xff, 0xd9];
 
     #[test]

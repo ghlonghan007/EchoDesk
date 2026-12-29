@@ -104,9 +104,7 @@ pub async fn browser_frame(
     origin: String,
     revision: Option<u64>,
 ) -> Result<tauri::ipc::Response, String> {
-    if window.label() != "execution" {
-        return Err("仅限自动化小窗".into());
-    }
+    crate::recording::task_host(&window)?;
     let sharing = window.state::<Sharing>();
     // A capture that started before sharing or during an old session must stay private.
     let target = sharing

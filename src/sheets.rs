@@ -1,6 +1,6 @@
 //! A workbook is supplied by the PiP file picker. Never extract a ZIP onto disk.
 //! Return XML for the local grid only. Export a new copy with one revised worksheet.
-use crate::recording::execution;
+use crate::recording::{execution, task_host};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use std::{
     collections::BTreeMap,
@@ -117,7 +117,7 @@ pub async fn sheet_open(
     window: WebviewWindow,
     data: String,
 ) -> Result<BTreeMap<String, String>, String> {
-    execution(&window)?;
+    task_host(&window)?;
     grid_parts(unpack(&data)?)
 }
 #[tauri::command]
@@ -127,7 +127,7 @@ pub async fn sheet_export(
     key: String,
     xml: String,
 ) -> Result<String, String> {
-    execution(&window)?;
+    task_host(&window)?;
     let bytes = replace_sheet(unpack(&data)?, key, xml)?;
     let name = format!("Echo-{}.xlsx", crate::engine::now());
     let path = window
@@ -162,7 +162,7 @@ pub async fn sheet_frame(window: WebviewWindow, origin: String) -> Result<(), St
 
 #[tauri::command]
 pub fn sheet_demo(window: WebviewWindow) -> Result<String, String> {
-    execution(&window)?;
+    task_host(&window)?;
     Ok(STANDARD.encode(include_bytes!("../tests/fixtures/echo-sales.xlsx")))
 }
 

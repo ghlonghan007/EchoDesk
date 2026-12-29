@@ -56,6 +56,7 @@ function switchTo(admin,id=null){return invoke('switch_window',{admin,id})}
 async function init(){
  const boot=await invoke('bootstrap')
  admin=boot.admin; samples=boot.samples
+ if(!admin&&typeof restoreTaskRuns==="function")restoreTaskRuns(boot.taskProfile)
  await sync()
  let lost=false
  setInterval(async()=>{

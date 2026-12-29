@@ -17,7 +17,7 @@ const pets=[
 ]
 function pet(n){return `<svg viewBox="0 0 38 38" class="pet" aria-hidden="true"><rect width="38" height="38" fill="${['#b5dbf5','#c0dfff','#aed7f4','#b7e2d7'][n]}"/><g stroke="#38322f" stroke-width="1.2" stroke-linejoin="round">${pets[n]}</g><g fill="#262727"><ellipse cx="14" cy="21" rx="1.4" ry="2"/><ellipse cx="25" cy="21" rx="1.4" ry="2"/></g><path d="M17 24q2 3 4 0" fill="none" stroke="#3b3331" stroke-width="1.4" stroke-linecap="round"/><path d="M8 25h3m17 0h3" stroke="#e78f7c" stroke-width="2" stroke-linecap="round"/></svg>`}
 const bots=['项目助理','文件整理员','调研助手','会议助手']
-let left=true,right=innerWidth>=1050,panel=0,openFolders=new Set(['reports']),searchFiles=false,fileQuery='',tabs=['new'],active='',trail=[],point=-1,drafts={},auto=true
+let left=true,right=false,panel=0,openFolders=new Set(['reports']),searchFiles=false,fileQuery='',tabs=['new'],active='',trail=[],point=-1,drafts={},auto=true
 const getTask=id=>tasks.find(t=>t.id===Number(id))
 const botIndex=t=>[0,1,2,0,3][t.k]
 const token=t=>String(t.id)
@@ -42,7 +42,7 @@ function tabName(key){
  const t=getTask(key.replace('doc',''));return t?(key.startsWith('doc')?t.doc+'.md':t.title):'任务'
 }
 function tabBar(){
- return `<div class="top tabs" data-tauri-drag-region>${!left?ib('left','panel','展开左侧边栏'):''}<div class="tablist">${tabs.map(k=>`<div class="tab ${k===active?'selected':''}" data-tab="${k}" draggable="true"><button class="label" title="${tabName(k)}" data-a="tab:${k}">${k==='new'?I('spark',14):isFile(k)?I(k==='history'?'list':'file',14):glyph}<span class="cut">${tabName(k)}</span></button>${ib('closeTab:'+k,'x','关闭 '+tabName(k),false,13)}</div>`).join('')}</div>${ib('new','plus','新标签页 ⌘T',false,17)}<div class="grow" data-tauri-drag-region></div>${ib('more','more','工作区选项',false,18)}${right?'':ib('right','panel','展开右侧边栏')}</div>`
+ return `<div class="top tabs" data-tauri-drag-region>${!left?ib('left','panel','展开左侧边栏'):''}<div class="tablist">${tabs.map(k=>`<div class="tab ${k===active?'selected':''}" data-tab="${k}" draggable="true"><button class="label" title="${tabName(k)}" data-a="tab:${k}">${k==='new'?I('spark',14):isFile(k)?I(k==='history'?'list':'file',14):glyph}<span class="cut">${tabName(k)}</span></button>${ib('closeTab:'+k,'x','关闭 '+tabName(k),false,13)}</div>`).join('')}</div>${ib('new','plus','新标签页 ⌘T',false,17)}<div class="grow" data-tauri-drag-region></div>${ib('more','more','工作区选项',false,18)}${right||dockRun?'':ib('right','panel','展开右侧边栏')}</div>`
 }
 function leftPane(){
  return `<aside class="left col"><div class="top" data-tauri-drag-region><span class="product" data-tauri-drag-region>Echo</span>${ib('left','panel','收起左侧边栏 ⌘B')}<div class="grow"></div></div>
@@ -52,11 +52,7 @@ function leftPane(){
  ${nav('tab:agents','skill','Agent',active==='agents')}
  ${nav('history','checklist','Tasks',active==='history')}
  ${nav('tab:records','clock','执行记录',active==='records')}
- <div class="row-heading">执行窗口</div>
- ${nav('windows','desk','共享窗口')}
- ${nav('browser','globe','浏览器小窗')}
- ${nav('execution','pulse','自动化小窗')}
- </div><div class="grow"></div><div class="side-note">当前工作区使用演示任务</div><div class="resizer" data-resize="left"></div></aside>`
+ </div><div class="grow"></div><div class="side-note">输入 /task 新建任务</div><div class="resizer" data-resize="left"></div></aside>`
 }
 function fileLine(t){return `<div class="change"><div class="bar"><span>1 个已生成的文件　<span class="added">+${saveText(t).trim().split('\n').length}</span></span>${ib('download:'+t.id,'download','下载文档',false,14)}</div>
  <button class="fileline" data-a="doc:${t.id}">${I('file',15)}<span class="cut">${t.doc}.md</span><small>${folderFor(t)}/</small><span class="added">+${saveText(t).trim().split('\n').length}</span>${I('right',14)}</button></div>`}
@@ -76,11 +72,11 @@ function thread(t){
  <div class="tools row">${t.s>=3?ib('copy','copy','复制文档',false,14):''}${ib('reuse','reply','编辑请求',false,14)}${ib('replay','reset','重播任务',false,14)}${ib('top','up','回到顶部',false,14)}${run(t)||blocked(t)?button('stop','stop','停止任务','btn','停止'):''}<span>${t.time}</span></div>
  ${t.s>=3?fileLine(t):''}</div>`
 }
-function samplesList(){return samples.map((s,i)=>nav('fill:'+i,icons[s[2]],s[0],false,`<small>${modes[s[2]]}</small>`)).join('')}
+function samplesList(){return taskEntry()+samples.map((s,i)=>nav('fill:'+i,icons[s[2]],s[0],false,`<small>${modes[s[2]]}</small>`)).join('')}
 function compose(){
- const options=menu==='mode'?nav('mode:auto','spark','Auto · 自动选择',auto)+modes.map((n,i)=>nav('mode:'+i,icons[i],n+'执行',!auto&&i===mode)).join(''):samplesList()
+ const options=menu==='task'?taskEntry():menu==='mode'?nav('mode:auto','spark','Auto · 自动选择',auto)+modes.map((n,i)=>nav('mode:'+i,icons[i],n+'执行',!auto&&i===mode)).join(''):samplesList()
  return `<div class="compose">${menu?`<div class="chooser ${menu==='mode'?'at-end':''}"><div class="row-heading">${menu==='mode'?'执行方式':'示例技能'}</div>${options}</div>`:''}
- <div class="inputbox"><textarea aria-label="任务描述" id="prompt" maxlength="500" placeholder="有问题尽管问，输入 / 选择技能">${esc(draft)}</textarea>
+ <div class="inputbox"><textarea aria-label="任务描述" id="prompt" maxlength="500" placeholder="输入消息，或用 /task 新建任务">${esc(draft)}</textarea>
  <div class="bar"><div class="row">${ib('examples','plus','添加示例任务',false,17)}${ib('permissions','shield','权限和审批')}</div>
  <div class="row"><button class="pick" data-a="mode">${glyph} ${auto?'Auto':modes[mode]} ${I('down',12)}</button>${ib('skills','skill','技能库')}<button aria-label="发送任务" data-a="submit" class="send" ${draft.trim()?'':'disabled'}>${I('send',18)}</button></div></div></div>
  <div class="metafoot"><button data-a="panel:1">${I('server',13)} MacBook Air</button><button data-a="panel:0">${I('folder',13)} ${projectName()}</button><button data-a="history">${I('branch',13)}<span class="cut">${branchName()}</span></button></div></div>`
@@ -91,16 +87,17 @@ const folderFor=t=>['reports','downloads','research','reports','meetings'][t.k]
 function documentPane(){
  const t=current()
  if(active==='plaza')return `<section class="doc scroll"><article><h1>Agent 广场</h1><p class="meta">按组织和部门发现可用 Agent · 以下为演示数据</p><h3>项目组</h3>${[0,2].map(n=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',bots[n])).join('')}<h3>运营组</h3>${[1,3].map(n=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',bots[n])).join('')}</article></section>`
- if(active==='agents')return `<section class="doc scroll"><article><h1>Agent</h1><button class="btn primary" data-a="execution">启动自动化 Agent</button><p class="meta">工作区中的演示 Agent</p>${bots.map((name,n)=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',name)).join('')}</article></section>`
- if(active==='records')return `<section class="doc scroll"><article><h1>执行记录</h1><p class="meta">本机演示任务的操作记录</p>${logs.map(([time,name,msg,id])=>`<button class="lineitem" ${id?`data-a="open:${id}"`:"disabled"}><small>${esc(time)}</small><span>${esc(name)} · ${esc(msg)}</span></button>`).join('')}</article></section>`
- if(active==='history')return `<section class="doc scroll"><article><h1>所有任务</h1><div class="meta">共 ${tasks.length} 条 · ${count()} 条待审批</div>${tasks.map(x=>`<button class="lineitem" data-a="open:${x.id}">${I(icons[x.m],15)}<span class="grow cut">${x.title} <small>#${x.id} · ${x.time}</small></span>${status(x)}</button>`).join('')}</article></section>`
- if(active==='readme')return `<section class="doc scroll"><article><h1>Echo 工作区</h1><p>这是本机演示工作区。左侧切换对话，右侧查看示例文件和执行记录。管理后台通过本机浏览器打开。点击输入框的加号选择示例，按回车执行。</p><h3>常用快捷键</h3><p>⌘ K　搜索任务<br>⌘ T　打开新会话<br>⌘ B　切换左栏<br>⌘ ⇧ E　打开文件树<br>⌘ ⇧ G　查看文件变化</p><h3>演示范围</h3><p>项目与文件树使用示例数据，不会扫描真实仓库。Rust 会保存任务记录，导出文档时才会向下载目录写入文件。云端、模型和审批为模拟。</p></article></section>`
+ if(active==='agents')return `<section class="doc scroll"><article><h1>Agent</h1><button class="btn primary" data-a="execution">新建任务</button><p class="meta">工作区中的演示 Agent</p>${bots.map((name,n)=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',name)).join('')}</article></section>`
+ if(active==='records')return `<section class="doc scroll"><article><h1>执行记录</h1>${taskHistory(true)}<h3>演示记录</h3>${logs.map(([time,name,msg,id])=>`<button class="lineitem" ${id?`data-a="open:${id}"`:"disabled"}><small>${esc(time)}</small><span>${esc(name)} · ${esc(msg)}</span></button>`).join('')}</article></section>`
+ if(active==='history')return `<section class="doc scroll"><article><div class="bar"><h1>Tasks</h1><button class="btn" data-a="execution">新建任务</button></div>${taskHistory()}<h3>演示任务</h3><div class="meta">共 ${tasks.length} 条 · ${count()} 条待审批</div>${tasks.map(x=>`<button class="lineitem" data-a="open:${x.id}">${I(icons[x.m],15)}<span class="grow cut">${x.title} <small>#${x.id} · ${x.time}</small></span>${status(x)}</button>`).join('')}</article></section>`
+ if(active==='readme')return `<section class="doc scroll"><article><h1>Echo 工作区</h1><p>这是本机演示工作区。输入 /task 创建任务，确认开始后在右侧查看实时画面和日志。点击顶部工作区选项可打开独立小窗录制程序。</p><h3>常用快捷键</h3><p>⌘ K　搜索任务<br>⌘ T　打开新会话<br>⌘ B　切换左栏<br>⌘ ⇧ E　打开文件树<br>⌘ ⇧ G　查看文件变化</p><h3>演示范围</h3><p>项目与文件树使用示例数据，不会扫描真实仓库。Rust 会保存任务记录，导出文档时才会向下载目录写入文件。云端、模型和审批为模拟。</p></article></section>`
  return `<section class="doc scroll"><article><div class="bar"><small>${folderFor(t)} / ${t.doc}.md</small>${button('download:'+t.id,'download','下载文档','btn','下载')}</div><h1>${t.doc}</h1>${t.s>=3?doc(t):'<p>正在等待任务生成文档。</p>'}<br><button class="link" data-a="open:${t.id}">返回任务</button></article></section>`
 }
 function center(){
  const t=current()
- const empty=`<div class="blank">${pet(0)}<h2>Echo Chat</h2><p>选择示例任务开始对话</p>${samplesList()}</div>`
- return `<main class="center col">${tabBar()}${isFile(active)?documentPane():`<section class="pane"><div class="pane-tools">${ib('history','clock','所有任务',false,14)}${ib('panel:3','checklist','执行详情',false,15)}${ib('more','more','更多操作',false,16)}</div><div class="thread scroll">${t?thread(t):empty}</div>${t?`<div class="scrollmap"><button data-a="top" aria-label="回到请求"></button><button data-a="bottom" aria-label="转到最新结果"></button></div>`:''}${compose()}</section>`}</main>`
+ const messages=chatTasks()
+ const empty=`<div class="blank">${pet(0)}<h2>Echo Chat</h2><p>输入 /task 发起任务</p>${taskEntry()}</div>`
+ return `<main class="center col">${tabBar()}${isFile(active)?documentPane():`<section class="pane"><div class="pane-tools">${ib('history','clock','所有任务',false,14)}${ib('panel:3','checklist','执行详情',false,15)}${ib('more','more','更多操作',false,16)}</div><div class="thread scroll">${t?thread(t):messages?'':empty}${messages}</div>${t?`<div class="scrollmap"><button data-a="top" aria-label="回到请求"></button><button data-a="bottom" aria-label="转到最新结果"></button></div>`:''}${compose()}</section>`}</main>`
 }
 function files(){
  const list=tasks.filter(t=>t.s>=3&&([1,3].includes(t.k)===(projectName()==='data-tools')))
@@ -126,7 +123,7 @@ function rightPane(){
 }
 function footer(){
  const t=current()
- return `<footer><button data-a="panel:3">${I('pulse',14)} ${t?state(t)[0]:'就绪'} ${t?`<span class="pbar">${steps(t).map((_,i)=>`<i class="${i>=t.s?'todo':''}"></i>`).join('')}</span>${t.s}/${end(t)} 步`:''}</button><button data-a="toggle" title="模拟本机上下线"><span class="dot ${online?'':'offline'}"></span>本地 ${online?'在线':'离线'}</button><button data-a="panel:1">${I('cloud',14)}云端模拟</button><span class="grow"></span><button data-a="browser">${I('desk',14)} 浏览器小窗</button><button data-a="execution">${I('pulse',14)} 自动化小窗</button>${ib('history','list','任务历史')}${ib('skills','skill','技能库')}<button data-a="admin">${I('shield',14)} 管理后台 ${mark()}</button></footer>`
+ return `<footer><button data-a="panel:3">${I('pulse',14)} ${t?state(t)[0]:'就绪'} ${t?`<span class="pbar">${steps(t).map((_,i)=>`<i class="${i>=t.s?'todo':''}"></i>`).join('')}</span>${t.s}/${end(t)} 步`:''}</button><button data-a="toggle" title="模拟本机上下线"><span class="dot ${online?'':'offline'}"></span>本地 ${online?'在线':'离线'}</button><button data-a="panel:1">${I('cloud',14)}云端模拟</button><span class="grow"></span>${ib('history','list','任务历史')}${ib('skills','skill','技能库')}<button data-a="admin">${I('shield',14)} 管理后台 ${mark()}</button></footer>`
 }
 function administration(){
  return `<div class="admin-frame"><aside><h3>Echo　管理后台</h3>${nav('all','grid','任务总览',filter==='all'||filter==='done')}${nav('wait','shield','审批中心',filter==='wait',mark())}${nav('devices','desk','设备管理',filter==='devices')}${nav('logs','log','操作日志',filter==='logs')}<div class="grow"></div>${nav('reset','reset','重置演示')}</aside>${backend()}</div>`
@@ -138,6 +135,7 @@ function render(){
  if(admin)$('#app').innerHTML=administration()
  else{
    const valid=k=>['new','history','readme','plaza','agents','records'].includes(k)||getTask(k.replace('doc',''))
+   if(!active)selectTab('new')
    tabs=tabs.filter(valid)
    if(!valid(active)){
      trail=trail.filter(valid);point=trail.length-1
@@ -149,7 +147,7 @@ function render(){
  }
  for(const [sel,y] of scrolls){const el=$(sel);if(el)el.scrollTop=y}
  if(q&&$('.admin .search')){const f=$('.admin .search');f.value=q;find(f);if(prev?.matches('.admin .search'))f.focus()}
- if((focus==='prompt'||focus==='fileSearch')&&$('#'+focus)&&!modal.open){const el=$('#'+focus);el.focus();el.setSelectionRange(pos,pos)}
+ if(focus&&/^(prompt|fileSearch|task[A-Za-z0-9]+)$/.test(focus)&&$('#'+focus)&&!modal.open){const el=$('#'+focus);el.focus({preventScroll:true});if(pos!=null)el.setSelectionRange(pos,pos)}
 }
 function find(f){
  const box=f.closest('.sheet,.modalbody'),items=[...box.querySelectorAll('.item')]
@@ -220,6 +218,9 @@ document.addEventListener('input',e=>{
  if(f.id==='prompt'){
    draft=f.value;$('.send').disabled=!draft.trim()
    if(draft==='/'||draft==='@'){menu='examples';render()}
+   else if(/^\/?t(?:[ae](?:s(?:k)?)?)?$/i.test(draft)){
+    if(menu!=='task'){menu='task';render()}
+   }
    else if(menu){menu='';$('.chooser')?.remove()}
  }else if(f.id==='fileSearch'){fileQuery=f.value;render()}
  else if(f.matches('.search'))find(f)
@@ -253,23 +254,33 @@ async function act(action){
  try{await perform(action)}catch(e){notify(String(e))}finally{writing=false}
 }
 async function perform(action){
- const browserUrl=$('#browserUrl')?.value
  const [a,id]=action.split(':'),i=Number(id),old=menu,t=['review','approve','reject','detail','doc','open','download'].includes(a)&&id?getTask(i):current()
  if(modal.open)modal.close()
  menu='';$('.chooser')?.remove()
  switch(a){
- case 'browser':popup('投到画中画','<p>默认使用 Chrome 当前身份新开独立窗口。留空可体验销售示例。</p><input id="browserUrl" class="browser-url" type="url" placeholder="https://…" aria-label="网页地址"><div class="modalfoot row"><button class="btn" data-a="openBrowser:echo">Echo 浏览器</button><button class="btn" data-a="openBrowser:tabs">选择已有标签页</button><button class="btn primary" data-a="openBrowser">新开 Chrome 窗口</button></div>');return
- case 'openBrowser':
-   if(id==='echo')await invoke('open_browser_window',{url:browserUrl||''})
-   else await invoke('open_chrome',{url:id==='tabs'?'':browserUrl||'',existing:id==='tabs'})
-   await invoke('open_execution_window',{id:t?.id??null})
-   return
- case 'windows':await invoke('open_execution_window',{id:t?.id??null,windows:true});return
- case 'execution':await invoke('open_execution_window',{id:t?.id??null,configure:true});return
+ case 'execution':{
+   if(activeRun)return showTaskForm()
+   const command=draft.trim().match(taskCommand)
+   if(command||/^\/?t[ae]?s?$/i.test(draft.trim())||draft==='/')draft=''
+   return showTaskForm(command?.[1]||'')
+ }
+ case 'cancelForm':if(taskForm?.content.kind==='window')invoke('native_window',{op:'forget'}).catch(()=>{});taskForm=null;render();return
+ case 'startTask':return startTask()
+ case 'viewRun':return showRun(id)
+ case 'pauseRun':return pauseRun()
+ case 'stopRun':return finishRun(activeRun,'stopped','已停止后续步骤。已提交的操作无法撤回。')
+ case 'takeRun':return finishRun(activeRun,'taken',activeRun?.kind==='sheet'?'已接管，自动填写已停止。':'已接管，自动操作已停止。')
+ case 'confirmRunControl':return confirmRunControl()
+ case 'manualCell':return editRunCell(id)
+ case 'exportRun':return exportRun(id)
+ case 'hideRun':return hideRun()
+ case 'standalone':
+   if(activeRun||taskClosing)return notify('请先结束当前任务')
+   await invoke('open_execution_window',{id:t?.id??null,configure:true});return
  case 'dismiss':return
  case 'left':left=!left;if(innerWidth<1010&&left)right=false;break
- case 'right':right=!right;if(innerWidth<1010&&right)left=false;break
- case 'panel':panel=i;right=true;if(innerWidth<1010)left=false;break
+ case 'right':if(dockRun)return;right=!right;if(innerWidth<1010&&right)left=false;break
+ case 'panel':if(activeRun)return notify('任务执行时请查看右侧日志');if(dockRun)hideRun();panel=i;right=true;if(innerWidth<1010)left=false;break
  case 'folder':openFolders.has(id)?openFolders.delete(id):openFolders.add(id);break
  case 'foldFiles':openFolders.clear();searchFiles=false;fileQuery='';break
  case 'refresh':revision=0;notify('正在同步本地任务');break
@@ -290,9 +301,9 @@ async function perform(action){
  case 'bottom':$('.thread').scrollTop=$('.thread').scrollHeight;return
  case 'reuse':draft=t.p;render();$('#prompt').focus();return
  case 'search':
-   popup('搜索会话和文件','<input id="taskSearch" class="search" placeholder="输入 Agent、文件或任务名称">'+tasks.map(x=>`<div class="item" data-query="${esc(bots[botIndex(x)]+' '+x.doc+'.md '+x.p+' '+([1,3].includes(x.k)?'data-tools':'echo-agent'))}">${nav('open:'+x.id,icons[x.m],x.title,false,status(x))}</div>`).join('')+'<div class="task-empty hide">没有匹配的任务</div>')
+   popup('搜索会话和文件','<input id="taskSearch" class="search" placeholder="搜索 task、Agent 或任务"><div class="item" data-query="task tesk /task 任务">'+taskEntry()+'</div>'+taskRuns.map(r=>'<div class="item">'+nav('viewRun:'+r.id,'bolt',r.title)+'</div>').join('')+tasks.map(x=>`<div class="item" data-query="${esc(bots[botIndex(x)]+' '+x.doc+'.md '+x.p+' '+([1,3].includes(x.k)?'data-tools':'echo-agent'))}">${nav('open:'+x.id,icons[x.m],x.title,false,status(x))}</div>`).join('')+'<div class="task-empty hide">没有匹配的任务</div>')
    $('#taskSearch').focus();return
- case 'more':popup('工作区选项',nav('new','plus','新建会话')+nav('search','search','搜索任务')+nav('history','clock','所有任务')+nav('skills','skill','技能库')+nav('admin','shield','管理后台',false,mark())+nav('tab:readme','file','使用说明')+nav('reset','reset','重置演示'));return
+ case 'more':popup('工作区选项',nav('new','plus','新建会话')+nav('execution','checklist','新建任务')+nav('standalone','desk','独立小窗与录制')+nav('search','search','搜索任务')+nav('history','clock','所有任务')+nav('skills','skill','技能库')+nav('admin','shield','管理后台',false,mark())+nav('tab:readme','file','使用说明')+nav('reset','reset','重置演示'));return
  case 'skills':popup('技能库',samplesList());return
  case 'permissions':popup('权限和审批','<p>当前为本机演示。不会扫描真实项目或连接云盘。模拟上传前需要在浏览器管理后台批准单次写入。</p><div class="modalfoot row"><button class="btn primary" data-a="admin">管理后台</button></div>');return
  case 'mode':case 'examples':
@@ -301,6 +312,7 @@ async function perform(action){
  case 'fill':selectTab('new');draft=samples[i][1];auto=false;mode=samples[i][2];render();$('#prompt').focus();return
  case 'submit':{
    const p=draft.trim()
+   if(taskCommand.test(p))return perform('execution')
    let k=[/周报|项目进展|日报/,/下载|文件夹|归类/,/竞品|产品动态|同类产品/,/销售|季度/,/会议|待办/].findIndex(r=>r.test(p))
    if(!p||k<0){popup('选择演示场景','<p>当前为本机演示。请选择以下任一技能载入示例指令。</p>'+samplesList());return}
    if(!auto&&mode!==samples[k][2]){popup('确认执行方式',`<p>这条演示任务需要${modes[samples[k][2]]}执行。切换到 Auto 后会保留指令。</p><div class="modalfoot row"><button class="btn" data-a="dismiss">取消</button><button class="btn primary" data-a="mode:auto">切换到 Auto</button></div>`);return}

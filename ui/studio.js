@@ -2,19 +2,36 @@
 // Saved programs use a reusable site + path, or the bundled example across ports.
 let recording=null, loaded=null, pendingMode='view', draftScope='', progress={phase:'ready',step:0}
 let granted=false, syncing=false, grantKey='', grantConfig='', captureBusy=false
-const isControllable=()=>!!page&&!page.desktop&&(!page.chrome||page.sample)&&!!lastFrame
-const scope=()=>!page||page.desktop?'':page.sheet?'xlsx:'+book.name:page.sample?'echo:sales':page.chrome?'':page.origin+page.path
+const isControllable=()=>!!page&&!page.desktop&&(!page.chrome||page.sample||page.extension&&page.live&&!!page.site&&!page.ended)&&!!lastFrame
+const scope=()=>!page||page.desktop?'':page.sheet?'xlsx:'+book.name:page.sample?'echo:sales':page.chrome?(page.site||''):page.origin+page.path
 const scopeName=s=>s.startsWith('xlsx:')?'Excel · '+s.slice(5):s==='echo:sales'?'华东 ERP · 销售示例':s
 const inputKey=step=>step.action==='fill'&&step.value.match(/^\{\{(input\d+)\}\}$/)?.[1]
 const clockText=ms=>new Date(ms).toLocaleString('zh-CN',{hour12:false})
 const error=(name,err)=>{el(name).textContent=String(err)}
 
+let sourceMode='home'
+function sourceView(mode){
+ sourceMode=mode
+ const web=mode==='new'||mode==='echo'
+ el('sourceTitle').textContent={home:'选择环境',browser:'浏览器',echo:'Echo 浏览器',new:'新开 Chrome 窗口'}[mode]
+ el('sourceBack').hidden=mode==='home'
+ el('environments').hidden=mode!=='home'
+ el('browsers').hidden=mode!=='browser'
+ el('webTarget').hidden=!web
+ el('startup').hidden=mode!=='home'
+ el('url').value=''
+ sourceOptions()
+ if(web)el('url').focus()
+}
+el('startupLabel').onclick=()=>expandSection('startupLabel','startupOptions',el('startupOptions').hidden)
+el('browserOptions').onclick=()=>sourceView('browser')
+el('sourceBack').onclick=()=>sourceView(sourceMode==='browser'?'home':'browser')
 function sourceOptions(){
  const needsSteps=['steps','both','load'].includes(el('intent').value)
- el('desktop').disabled=el('existing').disabled=needsSteps
- el('navigate').disabled=needsSteps&&!!el('url').value.trim()
- el('native').classList.toggle('primary',needsSteps)
- el('navigate').classList.toggle('primary',!needsSteps)
+ el('desktop').hidden=el('desktop').disabled=el('existing').hidden=el('existing').disabled=needsSteps
+ el('startupLabel').textContent='启动方式 · '+({view:'手动',both:'录制操作和画面',steps:'录制操作',video:'录制画面',load:'载入程序'})[el('intent').value]
+ el('openWeb').disabled=needsSteps&&sourceMode==='new'&&!!el('url').value.trim()
+ el('urlError').textContent=el('openWeb').disabled?'录制网页操作请使用 Echo 浏览器或 Chrome 后台操作。':''
 }
 el('intent').onchange=el('url').oninput=sourceOptions
 function allowBookSwitch(){
@@ -25,10 +42,9 @@ function allowBookSwitch(){
 }
 function showSource(){
  if(recording||running||opening||sharing||captureBusy||!allowBookSwitch())return
- el('urlError').textContent=''
- el('url').value=''
  el('intent').value='view'
- sourceOptions()
+ expandSection('startupLabel','startupOptions',false)
+ sourceView('home')
  el('source').showModal()
 }
 function studioButtons(){
@@ -41,7 +57,7 @@ function studioButtons(){
  el('library').disabled=active||running||granted
  el('grant').classList.toggle('live',granted)
  el('grant').disabled=!granted&&(!isControllable()||running||active)
- el('grant').title=granted?'正在授权，点击断开':'向本机 Agent 提供此程序'
+ el('grant').title=granted?'管理或断开当前授权':'向本机 Agent 提供此程序'
  if(active||granted)el('settings').disabled=true
  if(recording?.steps||granted||captureBusy)el('start').disabled=true
 }
@@ -98,7 +114,7 @@ async function beginCapture(mode){
   if(r.steps){
    if(book){state('正在录制表格','填写单元格并按回车，完成后停止录制');return}
    state('正在录制操作','切到目标网页演示操作，完成后停止录制')
-   await invoke('focus_browser').catch(()=>{})
+   if(!page.extension)await invoke('focus_browser').catch(()=>{})
   }
  }catch(e){
   if(r.steps)await collect(r,'stop').catch(()=>{})
@@ -133,8 +149,10 @@ async function finishCapture(interrupted=false){
 el('record').onclick=()=>{
  if(recording)return finishCapture()
  const can=isControllable()&&!running&&!granted
- el('both').disabled=el('stepsOnly').disabled=!can
- el('recHelp').textContent=book?'按回车确认单元格修改。填写值会替换成参数，录屏会保存小窗可见内容。最多 30 步或 30 分钟。':(can?'操作录制只记录点击与已确认的表单变更，普通网页输入会变为参数。':'当前仅支持录屏。使用 Echo 浏览器或新开的 Chrome 销售示例可录制操作。')+'录屏含网页可见内容，请避开敏感信息。最长 30 分钟，操作最多 30 步。'
+ el('both').hidden=el('stepsOnly').hidden=el('both').disabled=el('stepsOnly').disabled=!can
+ el('videoOnly').classList.toggle('primary',!can)
+ el('videoOnly').textContent=can?'只录制画面':'开始录屏'
+ el('recHelp').textContent=book?'按回车确认单元格修改。填写值会替换成参数，录屏会保存小窗可见内容。最多 30 步或 30 分钟。':(can?'操作录制只记录点击与已确认的表单变更，普通网页输入会变为参数。':'当前仅支持录屏。使用 Chrome 后台操作或 Echo 浏览器可录制操作。')+'录屏含网页可见内容，请避开敏感信息。最长 30 分钟，操作最多 30 步。'
  if(page?.desktop)el('recHelp').textContent='仅录制当前窗口的可见内容，不含声音。请避开敏感信息，最长 30 分钟。'
  error('recError','')
  el('capture').showModal()
@@ -145,6 +163,10 @@ function review(r,result){
  el('programName').value=r.scope.startsWith('xlsx:')?'表格填写 '+clockText(r.start):(scopeName(r.scope)==='华东 ERP · 销售示例'?'销售明细':'网页操作')+' '+clockText(r.start)
  el('summary').textContent=result+' · '+scopeName(r.scope)
  el('programSteps').value=r.lines.join('\n')
+ el('reviewTitle').textContent=el('programName').value
+ el('reviewPlan').textContent=el('programSteps').value
+ el('reviewFields').hidden=true
+ el('editReview').hidden=el('reviewPreview').hidden=false
  el('saveLoad').disabled=scope()!==r.scope
  error('reviewError','')
  el('review').showModal()
@@ -173,6 +195,11 @@ async function save(load){
   el('review').close()
  }catch(e){error('reviewError',e)}
 }
+el('editReview').onclick=()=>{
+ el('editReview').hidden=el('reviewPreview').hidden=true
+ el('reviewFields').hidden=false
+ el('programName').focus()
+}
 el('saveOnly').onclick=()=>save(false)
 el('saveLoad').onclick=()=>save(true)
 async function openLibrary(){
@@ -195,7 +222,7 @@ async function openLibrary(){
      if(!program){await invoke('play_movie',{time});return}
      loadProgram(program)
      el('shelf').close()
-     el('settings').click()
+     state('程序已载入','共 '+parseSteps(plan).length+' 步 · 可在「•••」中编辑')
     }catch(e){error('fileError',e)}
    }
    list.append(item)
@@ -229,56 +256,74 @@ el('runWithInputs').onclick=()=>{
 
 const browserGrantHelp=el('agentHelp').textContent
 function showGrant(){
- el('agentHelp').textContent=book?'授权后，本机当前用户的 MCP 客户端可查看这些步骤并反复填写指定单元格。仅修改小窗内的工作副本。接管或断开后可手动导出，授权 15 分钟后失效。':browserGrantHelp
+ const native=!!page?.desktop
+ el('agentHelp').textContent=native?'本机同一用户的进程可在 15 分钟内查看并重复操作下列控件，可能修改或提交数据。不会提供输入框当前值。点「接管」可立即撤销后续操作。':book?'授权后，本机当前用户的 MCP 客户端可查看这些步骤并反复填写指定单元格。仅修改小窗内的工作副本。接管或断开后可手动导出，授权 15 分钟后失效。':browserGrantHelp
  const program=loaded?.name||el('job').textContent
- el('agentProgram').textContent=program+' · '+scopeName(scope())+(book?' · '+book.file:'')
- el('agentPlan').textContent=plan
- el('grant').textContent=granted?'MCP 已开':'MCP'
- el('config').hidden=!granted
+ el('agentProgram').textContent=native?page.name+' · '+page.title:program+' · '+scopeName(scope())+(book?' · '+book.file:'')
+ el('agentPlan').textContent=native?approvedControls().map(c=>controlVerb(c)+' · '+c.label).join('\n'):plan
+ el('grant').textContent=granted?'管理授权':'授权 Agent'
+ el('config').hidden=true
  el('config').value=grantConfig
  el('selectConfig').hidden=!granted
- el('authorize').textContent=granted?'立即断开':'允许执行此程序'
- el('showLibrary').hidden=granted
+ el('authorize').textContent=granted?'立即断开':native?'允许操作所选控件':'允许执行此程序'
+ el('showLibrary').hidden=granted||native
  el('agentHelp').hidden=granted
  error('agentError','')
  if(!el('agent').open)el('agent').showModal()
 }
-el('selectConfig').onclick=()=>{el('config').focus();el('config').select()}
+el('selectConfig').onclick=()=>{el('config').hidden=false;el('config').focus();el('config').select()}
 el('grant').onclick=showGrant
 el('showLibrary').onclick=()=>{el('agent').close();openLibrary()}
 async function disconnectAgent(){
  granted=false
  if(running)cancelled=true
  grantConfig=''
- el('grant').textContent='MCP'
- if(el('state').textContent==='MCP 已连接')state('已断开 MCP','授权已撤销，可在本机运行程序','idle')
+ el('grant').textContent='授权 Agent'
+ const release=releaseControls()
+ if(page?.desktop)state('已断开 MCP','已恢复只读预览','idle')
+ else if(el('state').textContent==='MCP 已连接')state('已断开 MCP','授权已撤销，可在本机运行程序','idle')
  await invoke('agent_access',{program:null}).catch(()=>{})
+ await release
  el('agent').close()
  buttons()
 }
 el('authorize').onclick=async()=>{
  if(granted)return disconnectAgent()
- if(!isControllable()||running||recording)return
+ const s=controlSession,native=!!page?.desktop
+ if(running||el('authorize').disabled)return
+ if(native?(!currentControls(s)||!s.confirming||!s.selected.size):(!isControllable()||recording))return
+ el('authorize').disabled=true
  try{
-  const program={name:loaded?.name||el('job').textContent,scope:scope(),steps:plan.trim()}
-  const steps=parseSteps(program.steps)
-  if(book)steps.forEach(checkSheetStep)
+  let payload,total=1
+  if(native){
+   payload={native:{origin:s.origin,controls:approvedControls()}}
+  }else{
+   const program={name:loaded?.name||el('job').textContent,scope:scope(),steps:plan.trim()}
+   const steps=parseSteps(program.steps)
+   if(book)steps.forEach(checkSheetStep)
+   total=steps.length
+   payload={program}
+  }
   grantKey=targetKey
-  grantConfig=JSON.stringify(await invoke('agent_access',{program}),null,2)
+  const config=await invoke('agent_access',payload)
+  if(!el('agent').open||grantKey!==targetKey||(native&&!currentControls(s)))return await disconnectAgent()
+  grantConfig=JSON.stringify(config,null,2)
   granted=true
-  progress={phase:'ready',step:0,total:parseSteps(plan).length}
-  state('MCP 已连接','已授权当前程序 · 15 分钟内有效')
+  progress={phase:'ready',step:0,total}
+  state('MCP 已连接',native?'已授权 '+s.selected.size+' 个窗口控件 · 15 分钟内有效':'已授权当前程序 · 15 分钟内有效')
   buttons()
   showGrant()
  }catch(e){error('agentError',e)}
+ finally{el('authorize').disabled=false}
 }
 async function agentSync(){
  if(!granted||syncing)return
  syncing=true
  try{
-  if(grantKey!==targetKey||!isControllable())return await disconnectAgent()
+  if(grantKey!==targetKey||!(isControllable()||currentControls(controlSession)))return await disconnectAgent()
   const request=await invoke('agent_sync',{status:progress})
   if(!granted||!request||targetKey!==grantKey)return
+  if(page?.desktop)return await dispatchControl(request)
   if(request.name==='echo_run'&&!running){
    el('agent').close()
    runPlan(request.inputs||{})

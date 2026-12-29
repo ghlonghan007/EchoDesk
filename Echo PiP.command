@@ -5,10 +5,11 @@ cd "$(dirname "$0")"
 export PATH="$HOME/.cargo/bin:$PATH"
 exe=target/release/echo-desktop
 app=target/package/Echo.app
-if [[ ! -x "$exe" || Cargo.toml -nt "$exe" ]]; then
+if [[ ! -x "$exe" || Cargo.toml -nt "$exe" ]] || [[ -n "$(find ui src web -type f -newer "$exe" -print -quit)" ]]; then
   cargo build --locked --release
 fi
 if [[ ! -x "$app/Contents/MacOS/echo-desktop" || "$exe" -nt "$app/Contents/MacOS/echo-desktop" ]] ||
+   [[ -n "$(find chrome-extension package-extension.sh package-macos.sh -type f -newer "$app/Contents/MacOS/echo-desktop" -print -quit)" ]] ||
    ! codesign --verify --strict "$app" 2>/dev/null; then
   SKIP_BUILD=1 ./package-macos.sh
 fi

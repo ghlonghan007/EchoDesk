@@ -70,9 +70,7 @@ pub async fn browser_action(
     }
     let state = window.state::<BrowserAutomation>();
     let _guard = state.action.try_lock().map_err(|_| "已有步骤正在执行")?;
-    if window.label() != "execution" {
-        return Err("仅限自动化小窗".into());
-    }
+    crate::recording::task_host(&window)?;
     let args =
         json!({"action":action,"selector":selector,"value":value,"origin":origin,"path":path});
     let result = if let Some(bridge) = window.state::<crate::chrome::Chrome>().current() {
@@ -105,9 +103,7 @@ pub async fn browser_action(
 
 #[tauri::command]
 pub async fn browser_location(window: WebviewWindow) -> Result<Option<Value>, String> {
-    if window.label() != "execution" {
-        return Err("仅限自动化小窗".into());
-    }
+    crate::recording::task_host(&window)?;
     if let Some(bridge) = window.state::<crate::chrome::Chrome>().current() {
         let mut info = bridge.location()?;
         info["interrupted"] = json!(window.state::<crate::recording::Recorder>().interrupted());

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<style>
+body{width:288px;margin:18px;font:13px/1.55 system-ui;color:#19191c}
+h1{margin:0;font-size:16px}p{color:#535c66;overflow-wrap:anywhere}
+input,button{width:100%;border:1px solid #ddd;border-radius:8px;box-sizing:border-box;padding:10px;font:inherit}
+button{background:#17181c;color:white;margin-top:9px;cursor:pointer}
+button:disabled{opacity:.5}#error{color:#a12b17}#stop{background:#933125}
+</style>
+<h1>Echo · 标签页助手</h1>
+<p id="site">检查当前页面…</p>
+<form hidden>
+  <p>仅粘贴自己在 Echo 小窗生成的配对码。连接后，小窗可查看、录制、点击和填写此页面，可能提交数据。</p>
+  <input required autocomplete="off" spellcheck="false" maxlength="52" aria-label="配对码" placeholder="粘贴 Echo 配对码">
+  <button>授权并连接此页</button>
+</form>
+<button id="stop" hidden>断开连接</button>
+<p id="error" role="alert"></p>
+<script src="popup.js"></script>
+</html>

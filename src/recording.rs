@@ -20,6 +20,18 @@ pub(crate) fn execution(window: &WebviewWindow) -> Result<(), String> {
         Err("仅限自动化小窗".into())
     }
 }
+// Only the bundled workspace and the standalone PiP can drive local tasks.
+// Never allow the external browser webview to act as a controller.
+pub(crate) fn task_host(window: &WebviewWindow) -> Result<(), String> {
+    if window.label() == "main" {
+        if window.get_webview_window("execution").is_some() {
+            return Err("请先关闭独立小窗，再使用工作区任务".into());
+        }
+        Ok(())
+    } else {
+        execution(window)
+    }
+}
 fn library() -> Result<PathBuf, String> {
     let root = dirs::video_dir()
         .or_else(dirs::home_dir)
@@ -219,7 +231,7 @@ pub fn save_program(window: WebviewWindow, program: Program) -> Result<String, S
 }
 #[tauri::command]
 pub fn recordings(window: WebviewWindow, reveal: bool) -> Result<Value, String> {
-    execution(&window)?;
+    task_host(&window)?;
     let dir = library()?;
     if reveal {
         Command::new("/usr/bin/open")

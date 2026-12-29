@@ -1,5 +1,5 @@
 // Keep the picker local to the PiP. Only a confirmed window replaces the source.
-let nativeActive=false,windowList=[],windowChoice=0,listing=0,selecting=false
+let pickerFromSource=false,nativeActive=false,windowList=[],windowChoice=0,listing=0,selecting=false
 const nativeCall=(op,key)=>invoke('native_window',{op,key})
 function windowCards(){
  if(selecting)return
@@ -31,6 +31,7 @@ async function refreshWindows(){
  windowList=[]
  windowChoice=0
  el('windowItems').replaceChildren()
+ expandSection('searchToggle','windowSearch',false)
  el('windowSearch').value=''
  el('confirmWindow').disabled=true
  el('windowNotice').textContent='正在获取可共享的窗口…'
@@ -73,8 +74,8 @@ async function selectNative(key){
   if(granted)await disconnectAgent()
   if(book)leaveBook()
   nativeActive=true
-  pendingMode=el('source').open&&el('intent').value==='video'?'video':'view'
-  el('source').close()
+  pendingMode=pickerFromSource&&el('intent').value==='video'?'video':'view'
+  pickerFromSource=false
   el('windowPicker').close()
   targetKey=''
   opened=true
@@ -95,17 +96,26 @@ function chooseWindow(){
  if(book&&!el('source').open&&!allowBookSwitch())return
  if(document.querySelector('dialog[open]:not(#source)'))return
  opened=true
+ pickerFromSource=el('source').open
+ if(pickerFromSource)el('source').close()
  el('windowPicker').showModal()
  return refreshWindows()
 }
-el('desktop').onclick=el('switchWindow').onclick=el('emptyWindow').onclick=chooseWindow
+el('desktop').onclick=el('switchWindow').onclick=chooseWindow
 el('refreshWindows').onclick=refreshWindows
 el('windowSearch').oninput=windowCards
+el('searchToggle').onclick=()=>{
+ expandSection('searchToggle','windowSearch',el('windowSearch').hidden)
+ if(!el('windowSearch').hidden)el('windowSearch').focus()
+ else if(el('windowSearch').value){el('windowSearch').value='';windowCards()}
+}
 el('systemPicker').onclick=()=>selectNative()
 el('confirmWindow').onclick=()=>{if(windowChoice)return selectNative(windowChoice)}
 
 el('windowPicker').onclose=()=>{
  if(selecting)nativeCall('cancel').catch(()=>{})
+ if(pickerFromSource)el('source').showModal()
+ pickerFromSource=false
  listing++
  windowList=[]
  windowChoice=0

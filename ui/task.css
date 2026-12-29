@@ -1,0 +1,75 @@
+/* Keep the live surface outside the workspace's replaceable chat tree. */
+[hidden]{display:none!important}
+body.task-open{display:grid;grid-template-columns:minmax(0,1fr) clamp(370px,36vw,565px)}
+#app{min-width:0}
+.task-open .workspace{grid-template-columns:min(var(--left),21vw) minmax(0,1fr) 0}
+.task-open .workspace.no-left{grid-template-columns:0 minmax(0,1fr) 0}
+.task-open .right{display:none}
+.task-open footer{overflow:hidden}
+.task-open .thread{padding-inline:20px}
+.task-open .pane-tools{display:none}
+.task-open .metafoot{overflow:hidden}
+.task-open .tablist{min-width:0}
+@media(max-width:1100px){
+ .task-open .workspace{grid-template-columns:0 minmax(0,1fr) 0}
+ .task-open .left{visibility:hidden}
+ .task-open .tabs{padding-left:84px}
+ .task-open footer button:nth-child(3),.task-open .metafoot button:nth-child(3){display:none}
+}
+.task-card,.task-reply{max-width:640px;margin:20px auto;line-height:1.55}
+.task-card{border:1px solid #dfe3e2;border-radius:16px;padding:18px 20px;background:#fff;box-shadow:0 4px 14px #1c352908}
+.task-card h2{font-size:16px}
+.task-card h2 svg{color:#14745c}
+.task-card label{display:flex;flex-direction:column;gap:6px;margin:13px 0 0;color:#515955;font-size:12px;flex:1;min-width:0}
+.task-card input,.task-card select,#runInteraction input,#runInteraction select,.task-card .file-pick{box-sizing:border-box;width:100%;min-width:0;padding:9px 11px;border:1px solid #dfe3e2;background:#fff;color:#202822;border-radius:8px;font-family:inherit;font-size:13px;line-height:1.4}
+.task-card input:focus,.task-card select:focus,#runInteraction input:focus,#runInteraction select:focus,.task-card .file-pick:focus-within{outline:2px solid #15795c33;border-color:#168764}
+.task-card input::placeholder{color:#858a87}
+.task-card .file-pick{position:relative;cursor:pointer;align-items:center;flex-direction:row;overflow:hidden;color:#126c53}
+.task-card .file-pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.task-card small{display:block;line-height:1.6;margin-top:11px}
+.task-card pre{font-size:12px;background:#f5f6f6;padding:10px;border-radius:8px;max-height:110px;overflow:auto;white-space:pre-wrap}
+.task-line{display:flex;gap:10px}
+.task-line label:first-child:not(:last-child){flex:0 0 28%}
+.task-submit{border-top:1px solid #ecefed;padding-top:13px;margin-top:16px}
+.task-submit span,.task-author{color:#69746d;font-size:12px}
+.task-submit button{padding:8px 15px;border-radius:9px}
+.form-error:not(:empty){color:#ad3323;font-size:12px;margin-top:8px}
+.task-reply p{margin:9px 0}
+.task-reply .request{margin-bottom:15px}
+.task-state{font-size:11px;font-weight:500;color:#55615d;background:#edf0ee;padding:3px 8px;white-space:nowrap;border-radius:10px}
+.task-state.completed,.task-state.running{background:#ddf4e9;color:#086348}
+.task-state.paused{color:#985b14;background:#fff2db}
+.task-state.failed{color:#b13d2f;background:#fff0ec}
+#taskDock{display:flex;flex-direction:column;height:100vh;min-width:0;border-left:1px solid #dfe4e1;background:#fafbfb;padding:0 16px}
+.run-heading{gap:9px;height:48px;min-height:48px}
+.run-heading>svg{color:#0a815e}
+#runView{background:white;border:1px solid #dfe4e2;border-radius:12px;overflow:hidden;min-height:100px;flex:none}
+#runView img{display:block;width:100%;height:clamp(148px,32vh,370px);object-fit:contain;background:#131716}
+.run-empty{padding:26px 14px;display:flex;align-items:center;flex-direction:column;text-align:center;gap:12px;color:#64716b;font-size:13px}
+.run-sheet .bar{background:#125c51;color:white;padding:10px 12px;font-size:12px}
+.run-sheet .bar span{font-size:11px;opacity:.8}
+.run-sheet table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+.run-sheet td,.run-sheet th{height:clamp(22px,3.9vh,34px);padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:1px solid #e4eae7;border-bottom:1px solid #e4eae7}
+.run-sheet th{background:#f2f7f5;color:#53695f;font-weight:500;font-size:11px}
+.run-sheet th:first-child{width:32px}
+.run-sheet .marked{outline:2px solid #f19926;outline-offset:-2px;background:#fff7e4}
+.sales-total{text-align:right;font-size:14px;font-weight:600;color:#12634c;padding:9px 13px}
+#runActions{gap:7px;padding:13px 0;font-size:12px}
+#runActions button{white-space:nowrap}
+#runActions span{color:#555f5c}
+#runInteraction:not(:empty){padding-top:10px}
+#runInteraction small{display:block;margin-top:5px}
+#runControlAction{display:flex;gap:5px}
+#runControlAction:not(:empty){margin-top:6px}
+#runControlAction button{flex:none}
+.pair-token{user-select:all;overflow-wrap:anywhere;font-size:12px}
+.run-log-head{font-weight:600;padding:15px 0 10px;border-top:1px solid #e2e7e4}
+#runLog{user-select:text;flex:1;padding-bottom:12px}
+.run-entry{display:grid;grid-template-columns:54px 14px 1fr;align-items:baseline;gap:9px;font-size:12px;padding:8px 0;color:#414b47;overflow-wrap:anywhere}
+.run-entry time{font-variant-numeric:tabular-nums;color:#88928d;font-size:11px}
+.run-entry svg{align-self:start;margin-top:2px;color:#82968d}
+.run-entry.good svg{color:#07845d}
+.run-entry.bad,.run-entry.bad svg{color:#b13d2f}
+.run-sheet td:has(.sheet-manual),.run-sheet td:has(#manualCellValue){padding:0}
+.sheet-manual,#manualCellValue{display:block;width:100%;height:100%;padding:3px 5px;border-radius:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;cursor:text}
+#manualCellValue{outline:2px solid #0a815e;outline-offset:-2px;background:white}

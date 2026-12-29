@@ -1,5 +1,6 @@
 #import <AppKit/AppKit.h>
 #import <CoreImage/CoreImage.h>
+#import "native_controls.h"
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
 // The picker, selected stream, and gallery are main-queue confined. A dedicated
@@ -34,6 +35,9 @@ static SCStreamConfiguration *settings(SCContentFilter *filter, CGFloat width, C
 API_AVAILABLE(macos(14.0))
 @interface EchoWindows : NSObject <SCContentSharingPickerObserver, SCStreamDelegate, SCStreamOutput>
 @property(nonatomic,strong) SCStream *stream;
+@property(nonatomic,strong) SCWindow *source;
+@property(nonatomic,strong) EchoControlSession *controls;
+@property(nonatomic,strong) dispatch_queue_t controlQueue;
 @property(nonatomic,strong) NSData *frame;
 @property(nonatomic,copy) NSString *name;
 @property(nonatomic,copy) NSString *problem;
@@ -52,6 +56,7 @@ API_AVAILABLE(macos(14.0))
 @implementation EchoWindows
 - (instancetype)init {
     if ((self=[super init])) {
+        _controlQueue=dispatch_queue_create("dev.echo.controls",DISPATCH_QUEUE_SERIAL);
         _queue=dispatch_queue_create("dev.echo.window.video",DISPATCH_QUEUE_SERIAL);
         _renderer=[CIContext contextWithOptions:@{kCIContextCacheIntermediates:@NO}];
     }
@@ -67,6 +72,9 @@ API_AVAILABLE(macos(14.0))
     }
 }
 - (void)stop:(NSString *)problem {
+    self.controls.revoked=YES;
+    self.controls=nil;
+    self.source=nil;
     SCStream *old=self.stream;
     self.stream=nil;
     self.frame=nil;
@@ -95,6 +103,7 @@ API_AVAILABLE(macos(14.0))
     self.name=window.owningApplication.applicationName?:@"应用窗口";
     self.windowTitle=window.title?:@"";
     self.stream=next;
+    self.source=window;
     [next startCaptureWithCompletionHandler:^(NSError *e) {
         dispatch_async(dispatch_get_main_queue(),^{
             if (self.stream==next && e) [self stop:e.localizedDescription];
@@ -226,12 +235,52 @@ API_AVAILABLE(macos(14.0))
 }
 @end
 
+static EchoWindows *echoWindows API_AVAILABLE(macos(14.0));
+void echo_control_call(uint64_t key,const char *input,void *context,Receive receive) {
+    NSData *bytes=[NSData dataWithBytes:input length:strlen(input)];
+    NSDictionary *args=[NSJSONSerialization JSONObjectWithData:bytes options:0 error:nil];
+    Reply send=^(NSDictionary *value){
+        NSData *out=[NSJSONSerialization dataWithJSONObject:value options:0 error:nil];
+        receive(context,out.bytes,out.length);
+    };
+    dispatch_async(dispatch_get_main_queue(),^{
+        if (@available(macOS 14.0,*)) {
+            EchoWindows *w=echoWindows;
+            if (!w || key!=w.generation) {send(@{@"error":@"窗口已切换"});return;}
+            BOOL inspect=[args[@"action"] isEqual:@"inspect"];
+            if(inspect || [args[@"action"] isEqual:@"release"]){
+                w.controls.revoked=YES;
+                w.controls=nil;
+                if(!inspect){send(@{@"ok":@YES});return;}
+            }
+            if(!w.frame || !w.stream || !w.source){send(@{@"error":@"请从窗口列表选择一个可见窗口"});return;}
+            if(inspect){
+                w.controls=[EchoControlSession new];
+                w.controls.pid=w.source.owningApplication.processID;
+                w.controls.wid=w.source.windowID;
+                w.controls.title=w.windowTitle;
+                NSString *bundle=w.source.owningApplication.bundleIdentifier;
+                w.controls.browser=[bundle hasPrefix:@"com.google.Chrome"] || [bundle hasPrefix:@"com.apple.Safari"]
+                    || [bundle hasPrefix:@"com.microsoft.edgemac"] || [bundle hasPrefix:@"org.mozilla.firefox"];
+            }
+            EchoControlSession *session=w.controls;
+            if(!session){send(@{@"error":@"请先检查控件"});return;}
+            dispatch_async(w.controlQueue,^{
+                NSDictionary *result=inspect?[session inspect]:[session perform:args];
+                dispatch_async(dispatch_get_main_queue(),^{
+                    send(session.revoked?@{@"error":@"窗口已断开"}:result);
+                });
+            });
+        } else send(@{@"error":@"需要 macOS 14 或更高版本"});
+    });
+}
+
 void echo_window_call(int op, uint64_t key, void *context, Receive receive) {
     dispatch_async(dispatch_get_main_queue(),^{
         if (@available(macOS 14.0,*)) {
-            static EchoWindows *windows;
+            EchoWindows *windows=echoWindows;
             if (!windows && op==0 && !receive) return;
-            if (!windows) windows=[EchoWindows new];
+            if (!windows) windows=echoWindows=[EchoWindows new];
             [windows handle:op key:key reply:^(id value){
                 if (!receive) return;
                 NSData *bytes=[value isKindOfClass:NSData.class]?value:

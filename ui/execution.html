@@ -4,16 +4,24 @@
 <body>
 <header data-tauri-drag-region>
   <b data-tauri-drag-region>Echo</b><i></i><span id="state" role="status" data-tauri-drag-region>正在连接</span>
-  <button id="record" disabled>录制</button>
-  <button id="library">录制库</button>
-  <button id="grant" title="向本机 Agent 提供程序">MCP</button>
-  <button id="share" disabled title="在本机默认浏览器打开只读观看页">共享画面</button>
-  <button id="settings" aria-label="设置步骤和演示任务" title="设置步骤和演示任务">•••</button>
+  <span id="browserAddress" hidden></span>
+  <button id="endShare" hidden>停止共享</button>
+  <button id="record" hidden>录制</button>
+  <div id="more">
+    <button id="moreToggle" aria-label="更多操作" title="更多操作" aria-expanded="false" aria-controls="moreItems">•••</button>
+    <div id="moreItems" hidden>
+      <button id="switchWindow" hidden>更换窗口</button>
+      <button id="changePage">选择环境</button>
+      <button id="returnBrowser" hidden>回到浏览器</button>
+      <button id="settings">编辑步骤</button>
+      <button id="library">录制库</button>
+      <button id="grant">授权 Agent</button>
+      <button id="share" disabled>共享画面</button>
+      <button id="stopSample" hidden>停止投屏</button>
+    </div>
+  </div>
 </header>
 <main>
-  <section class="address"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
-    <span id="browserAddress">选择共享来源</span><button id="exportBook" hidden>导出副本</button><button id="stopSample" hidden>停止投屏</button><button id="switchWindow" hidden>更换窗口</button><button id="changePage">选择环境</button>
-  </section>
   <div id="screen">
     <img id="preview" alt="共享窗口实时画面" hidden>
     <section id="bookPanel" hidden>
@@ -23,15 +31,27 @@
       <div id="grid"></div>
     </section>
     <div id="recBadge" hidden></div>
-    <div id="empty"><p id="hint">正在连接…</p><button id="emptyWindow" hidden>共享窗口</button><button id="sample" hidden>新开 Chrome 窗口</button><button id="pickTab" hidden>选择已有标签页</button></div>
+    <section id="pairing" hidden>
+      <h1>连接当前 Chrome 页面</h1>
+      <p>在要操作的页面点击「Echo · 标签页助手」，粘贴下方配对码并授权。仅限本机，3 分钟内有效。</p>
+      <div><input id="pairCode" aria-label="一次性配对码" readonly><button id="copyPair" class="primary">复制配对码</button></div>
+      <section class="extensionHelp"><button class="disclosure" id="extensionToggle" aria-controls="extensionSteps" aria-expanded="false">首次使用，安装标签页助手</button><div id="extensionSteps" hidden>
+        <p>在 Chrome 打开 <code>chrome://extensions</code>，开启开发者模式，选择「加载已解压的扩展程序」，选中下方显示的 Echo Chrome 文件夹。</p>
+        <button id="revealExtension">在访达中显示扩展目录</button>
+      </div></section>
+      <small id="pairHelp" role="status"></small>
+    </section>
+    <div id="empty"><p id="hint">正在连接…</p><button id="emptySource" class="primary" hidden>选择环境</button></div>
   </div>
   <div class="progress"><div id="browserBar"></div></div>
 </main>
 <footer>
   <div class="info"><h1 id="job">浏览器自动化</h1><div id="browserStep" role="status">等待开始</div></div>
-  <button id="start" disabled>开始执行</button><button id="pause" hidden>暂停</button>
+  <button id="exportBook" hidden>导出副本</button>
+  <button id="controls" hidden>窗口操作</button>
+  <button id="start" class="primary" hidden>开始执行</button><button id="pause" hidden>暂停</button>
   <button id="endCast" hidden>停止投屏</button>
-  <button id="takeover" class="primary" disabled><svg viewBox="0 0 24 24"><path d="M7 12V6a1.5 1.5 0 0 1 3 0v4-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6c-4 0-5-2-10-8-1-2 1-4 4-1Z"/></svg><span id="takeText">接管</span></button>
+  <button id="takeover" class="primary" hidden><svg viewBox="0 0 24 24"><path d="M7 12V6a1.5 1.5 0 0 1 3 0v4-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6c-4 0-5-2-10-8-1-2 1-4 4-1Z"/></svg><span id="takeText">接管</span></button>
 </footer>
 <dialog id="editor">
   <nav><button id="browserTab" class="selected">浏览器自动化</button><button id="demoTab">演示任务</button><button class="close" aria-label="关闭设置">×</button></nav>
@@ -49,26 +69,55 @@
   </section>
 </dialog>
 <dialog id="source">
-  <nav><b>启动自动化 Agent</b><button class="close" aria-label="关闭">×</button></nav>
-  <section><div class="setup"><label for="intent">启动方式</label>
-  <select id="intent"><option value="view">连接环境，手动启动</option><option value="both">录制操作和画面</option><option value="steps">只录制操作</option><option value="video">只录制画面 · MP4</option><option value="load">从录制库选择程序</option></select></div>
-  <label for="url">网页地址 · 留空体验销售示例</label><input type="url" id="url" placeholder="https://">
-  <div class="sources">
-    <button id="workbook">Excel 工作簿<span>.xlsx · 录制单元格操作</span></button>
-    <button id="desktop">共享窗口<span>macOS 原生 · Excel、WPS 等</span></button>
-    <button id="navigate" class="primary">新开 Chrome 窗口<span>当前身份 · 示例支持操作</span></button>
-    <button id="existing">选择已有标签页<span>Chrome · 可投屏和录屏</span></button>
-    <button id="native">Echo 浏览器<span>独立登录 · 可录制和回放操作</span></button>
-  </div>
-  <p id="urlError" role="alert"></p><small>普通 Chrome 网页和应用窗口仅支持投屏和录屏。录屏会保存可见内容，请避开敏感信息。</small></section>
+  <nav><button id="sourceBack" hidden aria-label="返回">‹</button><b id="sourceTitle">选择环境</b><button class="close" aria-label="关闭">×</button></nav>
+  <section>
+    <div id="environments" class="sources">
+      <button id="desktop">共享窗口<span>使用已打开的应用</span></button>
+      <button id="browserOptions">浏览器<span>Chrome 或 Echo</span></button>
+      <button id="workbook">Excel 工作簿<span>编辑本地 .xlsx 副本</span></button>
+    </div>
+    <div id="browsers" class="sources" hidden>
+      <button id="pairedTab">Chrome 后台操作<span>当前页面 · 需要扩展</span></button>
+      <button id="existing">选择已有标签页<span>仅投屏和录屏</span></button>
+      <button id="navigate">新开 Chrome 窗口<span>使用当前登录身份</span></button>
+      <button id="native">Echo 浏览器<span>独立登录 · 可录制操作</span></button>
+    </div>
+    <div id="webTarget" hidden>
+      <label for="url">网页地址</label>
+      <input type="url" id="url" placeholder="留空打开销售示例">
+      <div class="actions"><button class="primary" id="openWeb">打开</button></div>
+    </div>
+    <div id="startup"><button class="disclosure" id="startupLabel" aria-controls="startupOptions" aria-expanded="false">启动方式 · 手动</button><div id="startupOptions" hidden>
+      <div class="setup"><select id="intent" aria-label="启动方式"><option value="view">手动启动</option><option value="both">录制操作和画面</option><option value="steps">只录制操作</option><option value="video">只录制画面 · MP4</option><option value="load">从录制库选择程序</option></select></div>
+      <small>录屏会保存可见内容，请避开敏感信息。</small>
+    </div></div>
+    <p id="urlError" role="alert"></p>
+  </section>
 </dialog>
 <dialog id="windowPicker">
  <nav><b>选择要共享的窗口</b><button id="refreshWindows">刷新</button><button class="close" aria-label="取消选择">×</button></nav>
  <section>
-  <input type="search" id="windowSearch" placeholder="搜索应用或窗口标题" aria-label="搜索应用或窗口标题">
+  <div id="windowFilter"><button class="disclosure" id="searchToggle" aria-controls="windowSearch" aria-expanded="false">搜索窗口</button><input type="search" hidden id="windowSearch" placeholder="搜索应用或窗口标题" aria-label="搜索应用或窗口标题"></div>
   <div id="windowItems"></div>
   <p id="windowNotice" role="status"></p>
-  <div class="actions"><button id="systemPicker">使用系统选择器</button><button class="close">取消</button><button id="confirmWindow" class="primary" disabled>开始共享</button></div>
+  <div class="actions"><button id="systemPicker">使用系统选择器</button><button id="confirmWindow" class="primary" disabled>开始共享</button></div>
+ </section>
+</dialog>
+<dialog id="controlPanel">
+ <nav><b>窗口操作</b><button id="refreshControls">重新检查</button><button class="close" aria-label="关闭">×</button></nav>
+ <section>
+  <b id="controlTarget"></b>
+  <div id="manualControl">
+    <select id="controlChoice" aria-label="选择控件" disabled></select>
+    <input id="controlValue" hidden type="text" maxlength="1024" autocomplete="off" aria-label="替换文本" placeholder="输入替换文本">
+  </div>
+  <div id="controlRows" hidden></div>
+  <small id="controlNotice" role="status"></small>
+  <div class="actions">
+    <button id="selectControls" hidden>授权 Agent</button>
+    <button id="runControl" class="primary" hidden>点击</button>
+    <button id="grantControls" class="primary" hidden disabled>下一步</button>
+  </div>
  </section>
 </dialog>
 <dialog id="chooseBook">
@@ -76,11 +125,11 @@
   <section>
     <div class="actions"><button id="demoBook">使用销售示例</button><button id="pickBook" class="primary">选择 .xlsx 文件</button></div>
     <input id="bookFile" type="file" hidden accept=".xlsx">
-    <p id="bookName">请选择本机工作簿，最大 5 MB。</p>
-    <div class="setup"><label for="sheetList">工作表</label><select id="sheetList" disabled></select></div>
-    <small>在小窗里编辑 A1 至 Z500，公式显示原文。仅导出新副本，切换环境前请先导出。录屏会保存小窗可见内容。</small>
+    <p id="bookName">选择本机工作簿，最大 5 MB。</p>
+    <div class="setup" id="sheetChoice" hidden><label for="sheetList">工作表</label><select id="sheetList" disabled></select></div>
+    <small>只编辑副本。切换前请先导出。</small>
     <p id="bookError" role="alert"></p>
-    <div class="actions"><button id="openBook" class="primary" disabled>打开工作表</button></div>
+    <div class="actions"><button id="openBook" class="primary" hidden disabled>打开工作表</button></div>
   </section>
 </dialog>
 <dialog id="capture">
@@ -89,7 +138,7 @@
     <div class="sources">
       <button id="both" class="primary">操作和画面<span>可回放程序 + MP4</span></button>
       <button id="stepsOnly">只录制操作<span>记录点击、填写</span></button>
-      <button id="videoOnly">只录制画面<span>无声 MP4</span></button>
+      <button id="videoOnly">只录制画面</button>
     </div>
     <small id="recHelp"></small><p role="alert" id="recError"></p>
   </section>
@@ -102,11 +151,14 @@
   <nav><b>检查录制程序</b><button class="close" aria-label="关闭">×</button></nav>
   <section>
     <small id="summary"></small>
+    <div id="reviewPreview"><b id="reviewTitle"></b><pre id="reviewPlan"></pre></div>
+    <div id="reviewFields" hidden>
     <input id="programName" aria-label="程序名称" maxlength="64" placeholder="程序名称">
     <textarea id="programSteps" spellcheck="false" aria-label="已录步骤" maxlength="8192"></textarea>
-    <small>每行一个操作。{{input1}} 在执行时填写。请检查可能提交数据的步骤。</small>
+    </div>
+    <small>{{input1}} 在执行时填写。请检查可能提交数据的步骤。</small>
     <p role="alert" id="reviewError"></p>
-    <div class="actions"><button id="saveOnly">保存</button><button class="primary" id="saveLoad">保存并载入</button></div>
+    <div class="actions"><button id="editReview">编辑</button><button id="saveOnly">保存</button><button class="primary" id="saveLoad">保存并载入</button></div>
   </section>
 </dialog>
 <dialog id="agent">
@@ -116,9 +168,9 @@
     <small id="agentHelp">授权后，本机当前用户的 MCP 客户端可查看步骤、传入参数、重复执行此程序及暂停、继续、停止。执行可能提交数据。授权仅限当前页面，15 分钟后失效。</small>
     <textarea id="config" readonly hidden aria-label="MCP 客户端配置"></textarea>
     <p id="agentError" role="alert"></p>
-    <div class="actions"><button id="selectConfig" hidden>选中配置</button><button id="showLibrary">选择程序</button><button id="authorize" class="primary">允许执行此程序</button></div>
+    <div class="actions"><button id="selectConfig" hidden>查看配置</button><button id="showLibrary">选择程序</button><button id="authorize" class="primary">允许执行此程序</button></div>
   </section>
 </dialog>
 <dialog id="parameters"><nav><b>填写程序参数</b><button class="close" aria-label="关闭">×</button></nav>
 <section><div id="fields"></div><small>参数仅用于本次执行。</small><div class="actions"><button id="runWithInputs" class="primary">运行程序</button></div></section></dialog>
-<script src="execution.js"></script><script src="sheet.js"></script><script src="windows.js"></script><script src="studio.js"></script></body></html>
+<script src="execution.js"></script><script src="workbook.js"></script><script src="sheet.js"></script><script src="windows.js"></script><script src="controls.js"></script><script src="studio.js"></script></body></html>
