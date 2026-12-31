@@ -22,7 +22,7 @@ function accept(board){
  if(board.revision<revision)return false
  revision=board.revision
  online=board.online
- logs=board.logs.map(([time,name,msg,id])=>[clock(time),name,msg,id])
+ logs=board.logs.map(([time,name,msg,id])=>[clock(time),name,msg,id,time])
  tasks=board.tasks.map(t=>{
     const [title,,m,doc,sum,sections]=samples[t.k]
     return {...t,title,m,doc,sum,sections,time:clock(t.time)}

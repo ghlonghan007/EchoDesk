@@ -88,7 +88,7 @@ function documentPane(){
  const t=current()
  if(active==='plaza')return `<section class="doc scroll"><article><h1>Agent 广场</h1><p class="meta">按组织和部门发现可用 Agent · 以下为演示数据</p><h3>项目组</h3>${[0,2].map(n=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',bots[n])).join('')}<h3>运营组</h3>${[1,3].map(n=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',bots[n])).join('')}</article></section>`
  if(active==='agents')return `<section class="doc scroll"><article><h1>Agent</h1><button class="btn primary" data-a="execution">新建任务</button><p class="meta">工作区中的演示 Agent</p>${bots.map((name,n)=>nav('open:'+tasks.find(t=>botIndex(t)===n).id,'skill',name)).join('')}</article></section>`
- if(active==='records')return `<section class="doc scroll"><article><h1>执行记录</h1>${taskHistory(true)}<h3>演示记录</h3>${logs.map(([time,name,msg,id])=>`<button class="lineitem" ${id?`data-a="open:${id}"`:"disabled"}><small>${esc(time)}</small><span>${esc(name)} · ${esc(msg)}</span></button>`).join('')}</article></section>`
+ if(active==='records')return recordsPane()
  if(active==='history')return `<section class="doc scroll"><article><div class="bar"><h1>Tasks</h1><button class="btn" data-a="execution">新建任务</button></div>${taskHistory()}<h3>演示任务</h3><div class="meta">共 ${tasks.length} 条 · ${count()} 条待审批</div>${tasks.map(x=>`<button class="lineitem" data-a="open:${x.id}">${I(icons[x.m],15)}<span class="grow cut">${x.title} <small>#${x.id} · ${x.time}</small></span>${status(x)}</button>`).join('')}</article></section>`
  if(active==='readme')return `<section class="doc scroll"><article><h1>Echo 工作区</h1><p>这是本机演示工作区。输入 /task 创建任务，确认开始后在右侧查看实时画面和日志。点击顶部工作区选项可打开独立小窗录制程序。</p><h3>常用快捷键</h3><p>⌘ K　搜索任务<br>⌘ T　打开新会话<br>⌘ B　切换左栏<br>⌘ ⇧ E　打开文件树<br>⌘ ⇧ G　查看文件变化</p><h3>演示范围</h3><p>项目与文件树使用示例数据，不会扫描真实仓库。Rust 会保存任务记录，导出文档时才会向下载目录写入文件。云端、模型和审批为模拟。</p></article></section>`
  return `<section class="doc scroll"><article><div class="bar"><small>${folderFor(t)} / ${t.doc}.md</small>${button('download:'+t.id,'download','下载文档','btn','下载')}</div><h1>${t.doc}</h1>${t.s>=3?doc(t):'<p>正在等待任务生成文档。</p>'}<br><button class="link" data-a="open:${t.id}">返回任务</button></article></section>`
@@ -129,6 +129,10 @@ function administration(){
  return `<div class="admin-frame"><aside><h3>Echo　管理后台</h3>${nav('all','grid','任务总览',filter==='all'||filter==='done')}${nav('wait','shield','审批中心',filter==='wait',mark())}${nav('devices','desk','设备管理',filter==='devices')}${nav('logs','log','操作日志',filter==='logs')}<div class="grow"></div>${nav('reset','reset','重置演示')}</aside>${backend()}</div>`
 }
 function render(){
+ if(active==='records'&&!admin){
+  right=false
+  if(dockRun&&!activeRun)hideRun(false)
+ }else if(playback)closePlayback()
  const prev=document.activeElement, focus=prev?.id,pos=prev?.selectionStart
  const scrolls=['.thread','.doc','.right .scroll','.admin'].map(sel=>[sel,$(sel)?.scrollTop||0])
  const q=$('.admin .search')?.value
@@ -142,6 +146,7 @@ function render(){
      selectTab(cur??'new')
    }
    $('#app').innerHTML=`<div class="workspace ${left?'':'no-left'} ${right?'':'no-right'}">${leftPane()}${center()}${rightPane()}</div>${footer()}`
+   if(active==='records'&&playback)paintPlayback(true)
    const tab=$('.tab.selected')
    if(tab)tab.scrollIntoView({block:'nearest',inline:'nearest'})
  }
@@ -266,7 +271,16 @@ async function perform(action){
  }
  case 'cancelForm':if(taskForm?.content.kind==='window')invoke('native_window',{op:'forget'}).catch(()=>{});taskForm=null;render();return
  case 'startTask':return startTask()
- case 'viewRun':return showRun(id)
+ case 'viewRun':
+   if(active!=='records'||activeRun)return showRun(id)
+   return perform('reviewRun:'+id)
+ case 'reviewRun':{
+   if(activeRun)return notify('任务结束后可回放')
+   const run=availableRecords().find(r=>r.id===id)
+   if(run){selectPlayback(run);jump('records')}
+   return
+ }
+ case 'forgetFrames':return forgetFrames(id)
  case 'pauseRun':return pauseRun()
  case 'stopRun':return finishRun(activeRun,'stopped','已停止后续步骤。已提交的操作无法撤回。')
  case 'takeRun':return finishRun(activeRun,'taken',activeRun?.kind==='sheet'?'已接管，自动填写已停止。':'已接管，自动操作已停止。')

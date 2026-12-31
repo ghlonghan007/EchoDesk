@@ -30,8 +30,8 @@ function persistRuns(){
  try{localStorage.setItem(taskStorage,JSON.stringify(records))}
  catch{notify('本地空间不足，本次记录仅在当前会话有效')}
 }
-function taskHistory(records=false){
- return taskRuns.map(r=>'<button class="lineitem" data-a="viewRun:'+r.id+'">'+I(records?'log':'bolt',15)+
+function taskHistory(){
+ return taskRuns.map(r=>'<button class="lineitem" data-a="viewRun:'+r.id+'">'+I('bolt',15)+
  '<span class="grow cut">'+esc(r.title)+'<small> · '+taskDate(r.time)+'</small></span>'+taskStatus(r)+'</button>').join('')
 }
 function taskMessage(r){
@@ -39,7 +39,7 @@ function taskMessage(r){
   '<button class="btn" data-a="exportRun:'+r.id+'">'+I('download',14)+'导出副本</button>':''
  return '<section class="task-reply" id="reply-'+r.id+'"><div class="request">'+esc(r.title)+'</div><div class="row task-author">'+glyph+
  '本地子 Agent'+taskStatus(r)+'</div><p>'+esc(r.result||r.step||'正在准备任务…')+'</p><div class="row">'+
- '<button class="link" data-a="viewRun:'+r.id+'">'+(runBusy(r)?'查看执行':'查看日志')+I('right',14)+'</button>'+output+'</div></section>'
+ '<button class="link" data-a="'+(runBusy(r)?'viewRun:':'reviewRun:')+r.id+'">'+(runBusy(r)?'查看执行':'查看回放')+I('right',14)+'</button>'+output+'</div></section>'
 }
 function chatTasks(){
  const form=taskForm?.thread===active
@@ -94,6 +94,7 @@ function renderTaskForm(activity){
  return '<section class="task-card" id="taskForm" aria-label="新建任务"><div class="bar"><h2 class="row">'+I('checklist',17)+'新建任务</h2>'+ib('cancelForm','x','取消创建')+'</div>'+
   '<label>任务名称<input id="taskTitle" maxlength="96" value="'+esc(f.title)+'" placeholder="'+esc(taskKinds[f.kind])+'"></label>'+
   '<label>执行操作<select id="taskKind">'+options+'</select></label>'+fields+
+  (f.kind==='report'?'':'<label class="capture-opt"><input type="checkbox" id="saveFrames" '+(f.saveFrames?'checked':'')+'>保存回放画面到本机（可能含敏感信息）</label>')+
   '<small>'+(f.loading?'正在读取…':esc(note))+'</small><div class="form-error" role="alert">'+esc(f.error)+'</div>'+
   '<div class="bar task-submit"><span class="row">'+I('desk',15)+'本机执行</span><button class="btn primary" data-a="startTask" '+(f.loading||!ready||activeRun||taskClosing?'disabled':'')+'>'+I('play',14)+'开始执行</button></div></section>'
 }
@@ -118,7 +119,7 @@ function refreshTaskForm(){
 async function setTaskKind(kind){
  if(!taskForm||!Object.hasOwn(taskKinds,kind))return
  if(taskForm.content.kind==='window'&&kind!=='window')invoke('native_window',{op:'forget'}).catch(()=>{})
- const f=taskForm.content={...taskForm.content,kind,error:'',source:null,fileFailed:false,tab:0,windowKey:'',programIndex:'',inputs:{},value:'',loading:['window','chrome'].includes(kind)}
+ const f=taskForm.content={...taskForm.content,kind,saveFrames:false,error:'',source:null,fileFailed:false,tab:0,windowKey:'',programIndex:'',inputs:{},value:'',loading:['window','chrome'].includes(kind)}
  refreshTaskForm()
  try{
   if(kind==='window'){
@@ -137,7 +138,7 @@ async function setTaskKind(kind){
 async function loadTaskSheet(file){
  if(!file||!taskForm)return
  const f=taskForm.content
- f.loading=true;f.error='';f.source=null;f.tab=0;f.fileFailed=true
+ f.loading=true;f.error='';f.source=null;f.saveFrames=false;f.tab=0;f.fileFailed=true
  refreshTaskForm()
  try{
   if(!/\.xlsx$/i.test(file.name)||file.size>5*1024*1024)throw Error('请选择不超过 5 MB 的 .xlsx')
@@ -166,11 +167,12 @@ document.addEventListener('change',e=>{
  const t=e.target,f=taskForm?.content
  if(t.id==='runControlChoice')return chooseRunControl(t.value)
  if(!f)return
+ if(t.id==='saveFrames')f.saveFrames=t.checked
  if(t.id==='taskKind')setTaskKind(t.value)
- if(t.id==='taskWindow'){f.windowKey=t.value;refreshTaskForm()}
+ if(t.id==='taskWindow'){f.saveFrames=false;f.windowKey=t.value;refreshTaskForm()}
  if(t.id==='taskFile')loadTaskSheet(t.files[0])
  if(t.id==='taskTab')f.tab=Number(t.value)
- if(t.id==='taskProgram'){f.programIndex=t.value;f.inputs={};refreshTaskForm()}
+ if(t.id==='taskProgram'){f.saveFrames=false;f.programIndex=t.value;f.inputs={};refreshTaskForm()}
 })
 
 function startTask(){
@@ -190,6 +192,7 @@ function startTask(){
   taskForm=null
   taskRuns.unshift(r)
   taskRuns=taskRuns.slice(0,100)
+  beginFrames(r)
   // Demo previews can be discarded. A working copy stays available for export.
   for(const older of taskRuns.slice(1))if(older.kind==='report')older.sheet=null
   worker.onmessage=({data})=>receiveTaskEvent(r,data)
@@ -231,13 +234,13 @@ function showRun(id){
  paintTaskLog(r)
  render()
 }
-function hideRun(){
+function hideRun(redraw=true){
  if(activeRun)return
  dockRun=null
  document.body.classList.remove('task-open')
  $('#taskDock').hidden=true
  $('#taskDock').replaceChildren()
- render()
+ if(redraw)render()
 }
 function paintActions(r){
  if(dockRun!==r)return
@@ -257,17 +260,29 @@ function paintView(r){
   if(!root.querySelector('img'))root.innerHTML='<img alt="应用窗口实时画面">'
   root.querySelector('img').src=r.frame
  }else if(r.sheet){
+  const view=sheetViewport(r)
+  root.innerHTML=sheetMarkup(view,r.phase==='taken'&&r.kind==='sheet'?r.sheet:null)
+  if(activeRun===r)captureFrame(r,{view})
+ }else root.innerHTML='<div class="run-empty">'+I(runBusy(r)?'desk':'log',26)+'<span>'+esc(runBusy(r)?r.preview||'正在连接执行环境…':r.result)+'</span></div>'
+}
+function sheetViewport(r){
   const sheet=r.sheet
   const ref=r.focus||'A1',start=Math.min(22,Math.max(1,columnNumber(ref)-2)),row=Math.min(495,Math.max(1,+ref.slice(1)-2))
   const cols=Array.from({length:5},(_,i)=>String.fromCharCode(64+start+i))
-  const lines=Array.from({length:6},(_,i)=>'<tr><th>'+(row+i)+'</th>'+cols.map(c=>{
-   const key=c+(row+i),value=sheet.changes.get(key)??sheet.cells.get(key)?.value??''
-   const manual=r.kind==='sheet'&&r.phase==='taken'&&!sheet.locked.has(key)
+  const values=Array.from({length:6},(_,i)=>cols.map(c=>{
+   const key=c+(row+i)
+   return sheet.changes.get(key)??sheet.cells.get(key)?.value??''
+  }))
+  return {cols,row,values,name:sheet.name,focus:r.focus,amount:r.amount}
+}
+function sheetMarkup({cols,row,values,name,focus,amount},editable){
+  const lines=values.map((cells,i)=>'<tr><th>'+esc(row+i)+'</th>'+cols.map((c,j)=>{
+   const key=c+(row+i),value=cells[j]
+   const manual=editable&&!editable.locked.has(key)
    const content=manual?'<button class="sheet-manual" aria-label="编辑 '+key+'" data-a="manualCell:'+key+'">'+esc(value)+'</button>':esc(value)
-   return '<td class="'+(r.focus===key?'marked':'')+'">'+content+'</td>'
+   return '<td class="'+(focus===key?'marked':'')+'">'+content+'</td>'
   }).join('')+'</tr>').join('')
-  root.innerHTML='<div class="run-sheet"><div class="bar">'+I('grid',15)+'<b class="grow cut">'+esc(sheet.name)+'</b><span>工作副本</span></div><table><thead><tr><th></th>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr></thead><tbody>'+lines+'</tbody></table>'+(r.amount?'<div class="sales-total">合计　¥'+esc(r.amount)+'</div>':'')+'</div>'
- }else root.innerHTML='<div class="run-empty">'+I(runBusy(r)?'desk':'log',26)+'<span>'+esc(runBusy(r)?r.preview||'正在连接执行环境…':r.result)+'</span></div>'
+  return '<div class="run-sheet"><div class="bar">'+I('grid',15)+'<b class="grow cut">'+esc(name)+'</b><span>工作副本</span></div><table><thead><tr><th></th>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr></thead><tbody>'+lines+'</tbody></table>'+(amount?'<div class="sales-total">合计　¥'+esc(amount)+'</div>':'')+'</div>'
 }
 function requireRun(r){
  if(activeRun!==r)throw Error('任务已结束')
@@ -318,6 +333,7 @@ async function finishRun(r,phase,message){
  if(!r||activeRun!==r)return
  activeRun=null
  taskClosing=true
+ saveFramesForReplay(r)
  clearTimeout(r.watchdog)
  r.worker.terminate()
  r.worker=null
@@ -526,6 +542,7 @@ async function connectTaskFrame(r,native){
   r.origin=status.origin
   const frame=await invoke(native?'native_frame':'browser_frame',{origin:r.origin})
   requireRun(r)
+  if(r.phase!=='paused')captureFrame(r,{jpeg:frame})
   const last=r.frame
   r.frame=URL.createObjectURL(new Blob([frame],{type:'image/jpeg'}))
   paintView(r)
