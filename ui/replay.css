@@ -13,8 +13,8 @@
 #reviewThread{padding:0 20px 16px;overflow-wrap:anywhere}
 #reviewThread .row{color:#67746e;font-size:12px}
 #reviewThread .request{margin:7px 0 24px auto}
-#reviewMessages button{display:block;width:100%;border-left:2px solid #e0e5e3;border-radius:0;padding:5px 10px;margin-top:12px;line-height:1.65;color:#596460;overflow-wrap:anywhere}
-#reviewMessages .current{color:var(--jade);border-color:var(--jade);font-weight:500}
+#reviewMessages>button{display:block;width:100%;border-left:2px solid #e0e5e3;border-radius:0;padding:5px 10px;margin-top:12px;line-height:1.65;color:#596460;overflow-wrap:anywhere}
+#reviewMessages>button.current{color:var(--jade);border-color:var(--jade);font-weight:500}
 #reviewMessages .outcome{border:0;border-radius:10px;background:#eef6f2;color:#183e35;padding:12px}
 .review-view{background:#f7f9f8;padding:0 18px 15px;min-height:0}
 .review-view h3{padding-inline:2px}
@@ -54,4 +54,11 @@
  #reviewScreen .run-sheet .bar{padding-block:5px}
  #reviewScreen .run-sheet td,#reviewScreen .run-sheet th{height:3.4vh;font-size:11px}
  #reviewScreen .sales-total{font-size:12px;padding-block:3px}
+}
+@container (max-width:740px){
+ .review-chat .flow-items{padding-left:4px;margin-left:4px}
+ .review-chat .call-toggle small{display:none}
+ .review-chat .call-info{padding:7px 6px}
+ .review-chat .call-toggle{gap:4px}
+ .review-chat .call-info dl{column-gap:6px}
 }

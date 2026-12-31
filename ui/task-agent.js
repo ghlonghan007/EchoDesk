@@ -11,14 +11,14 @@ function taskAgent(){
  }
  async function step(stepName,tool,args={}){
   await checkpoint()
-  emit('STEP_STARTED',{stepName})
   const callId=++serial
+  emit('STEP_STARTED',{stepName,callId})
   const result=await new Promise((resolve,reject)=>{
    pending={callId,resolve,reject}
    emit('CUSTOM',{name:'echo.tool',value:{tool,args,callId}})
   })
   await checkpoint()
-  emit('STEP_FINISHED',{stepName})
+  emit('STEP_FINISHED',{stepName,callId})
   await wait(550)
   return result
  }

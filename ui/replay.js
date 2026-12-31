@@ -144,13 +144,18 @@ function paintPlayback(force=false){
   }
   followReplayStep()
   const messages=r.events.slice(0,index+1).map((e,i)=>{
+   if(flowEntry(r,e,i))return ''
    const final=e.text===r.result
    if(i<index&&!final&&e.kind==='info'&&i<2&&!r.demo)return ''
    return '<button data-seek="'+i+'" class="'+(i===index?'current ':'')+(final?'outcome':'')+'">'+esc(e.text)+'</button>'
   })
-  $('#reviewMessages').innerHTML=messages.join('')
+  $('#reviewMessages').innerHTML=agentFlow(r,p,index)+messages.join('')
   const thread=$('#reviewThread')
-  thread.scrollTop=thread.scrollHeight
+  if(!p.expandedCalls?.has('all'))thread.scrollTop=thread.scrollHeight
+  else{
+   const current=$('#reviewMessages .current')
+   if(current)current.scrollIntoView({block:'nearest'})
+  }
  }
  if(force||p.frame!==frame||(!frame&&index!==p.index)){
   if(p.url)URL.revokeObjectURL(p.url)

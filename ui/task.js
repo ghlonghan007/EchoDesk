@@ -17,6 +17,7 @@ function restoreTaskRuns(profile){
   const saved=JSON.parse(localStorage.getItem(taskStorage)||'[]')
   taskRuns=saved.filter(r=>r&&/^r\d+$/.test(r.id)&&Object.hasOwn(taskKinds,r.kind)&&Object.hasOwn(taskStates,r.phase)&&Array.isArray(r.events))
   for(const r of taskRuns)if(runBusy(r)){
+   interruptToolCall(r,'interrupted')
    r.phase='interrupted'
    r.result='上次会话已结束，任务未继续。'
    r.events.push({time:Date.now(),text:r.result})
@@ -38,7 +39,7 @@ function taskMessage(r){
  const output=exportable(r)&&dockRun!==r?
   '<button class="btn" data-a="exportRun:'+r.id+'">'+I('download',14)+'导出副本</button>':''
  return '<section class="task-reply" id="reply-'+r.id+'"><div class="request">'+esc(r.title)+'</div><div class="row task-author">'+glyph+
- '本地子 Agent'+taskStatus(r)+'</div><p>'+esc(r.result||r.step||'正在准备任务…')+'</p><div class="row">'+
+ '本地子 Agent'+taskStatus(r)+'</div>'+agentFlow(r)+'<p>'+esc(r.result||r.step||'正在准备任务…')+'</p><div class="row">'+
  '<button class="link" data-a="'+(runBusy(r)?'viewRun:':'reviewRun:')+r.id+'">'+(runBusy(r)?'查看执行':'查看回放')+I('right',14)+'</button>'+output+'</div></section>'
 }
 function chatTasks(){
@@ -204,8 +205,8 @@ function startTask(){
   r.watchdog=setTimeout(()=>{if(activeRun===r&&r.phase==='starting')finishRun(r,'failed','子 Agent 启动超时。')},8000)
  }catch(e){f.error=String(e.message||e);refreshTaskForm()}
 }
-function logTask(r,text,kind='info'){
- r.events.push({text,time:Date.now(),kind})
+function logTask(r,text,kind='info',callId){
+ r.events.push({text,time:Date.now(),kind,callId})
  persistRuns()
  if(dockRun===r)paintTaskLog(r)
 }
@@ -310,21 +311,30 @@ async function receiveTaskEvent(r,event){
   logTask(r,'开始执行 · '+taskKinds[r.kind])
  }else if(event.type==='STEP_STARTED'){
   r.step=event.stepName
-  logTask(r,r.step,'step')
+  logTask(r,r.step,'step',event.callId)
  }else if(event.type==='STEP_FINISHED'){
-  const line=r.events.find(e=>e.kind==='step'&&e.text===event.stepName)
+  const line=r.events.find(e=>e.kind==='step'&&e.callId===event.callId)
   if(line){line.kind='done';persistRuns();paintTaskLog(r)}
  }else if(event.type==='RUN_FINISHED')return finishRun(r,'completed',event.result.summary)
  else if(event.type==='RUN_ERROR')return finishRun(r,'failed',event.message)
  else if(event.type==='CUSTOM'&&event.name==='echo.tool'){
   const {tool,args,callId}=event.value
+  const step=r.events.findLast(e=>e.kind==='step'&&e.callId===callId)
+  if(!step||step.call)return
   try{
    await checkpoint(r)
+   const call=beginToolCall(r,step,tool,args)
    const result=await runTool(r,tool,args)
-   if(activeRun===r)r.worker.postMessage({type:'reply',callId,result})
+   if(activeRun!==r)return
+   endToolCall(r,call,'completed',callOutput(r,tool,result))
+   r.worker.postMessage({type:'reply',callId,result})
   }catch(e){
-   if(activeRun===r)r.worker.postMessage({type:'reply',callId,error:String(e.message||e)})
+   if(activeRun!==r)return
+   endToolCall(r,step.call,'failed','调用失败，请查看执行日志')
+   r.worker.postMessage({type:'reply',callId,error:String(e.message||e)})
   }
+  persistRuns()
+  paintActions(r)
   return
  }
  paintActions(r)
@@ -337,6 +347,7 @@ async function finishRun(r,phase,message){
  clearTimeout(r.watchdog)
  r.worker.terminate()
  r.worker=null
+ interruptToolCall(r,phase)
  r.phase=phase
  r.result=message
  if(phase==='taken'&&r.kind==='sheet'&&r.sheet){
@@ -477,7 +488,7 @@ async function runTool(r,tool,args){
    })
    await checkpoint(r)
    await invoke('native_control',{origin:r.origin,action:choice.item.action,id:choice.item.id,value:choice.value})
-   return
+   return choice.item.action
   }
  }else if(r.kind==='chrome'){
   if(tool==='pair'){
