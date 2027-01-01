@@ -1,4 +1,10 @@
 schema: spec-driven
 context: |
-  Echo 是面向 macOS 的 Tauri 桌面应用，使用 Rust、原生窗口捕获和 JavaScript。
-  变更描述使用中文。区分投屏、后台操作和隔离执行，区分配置校验和真实运行。
+  EchoDesk（回声工作台）是本地优先、可审计、可回放、带人工确认的企业数字员工桌面工作台。
+  技术栈为 Rust + Tauri（原生窗口捕获、本地服务、MCP），前端按 M0–M4 里程碑渐进迁往 React + TypeScript。
+  所有提案、规格与变更描述使用中文。
+  核心约束：
+  - 区分投屏、后台操作与隔离执行；区分配置校验、离线试跑与真实运行。
+  - 所有外部写入、导出、采集必须显式授权且支持幂等与人工接管，不得静默降级或绕过审批。
+  - L2/L3 变更必须经 OpenSpec 记录并在验收通过后及时 archive 沉淀至 openspec/specs/。
+  - 日常协作配合 .agents/skills/ 中精选的 pstack 工程技能，参见 docs/workflow/openspec-and-pstack-guide.md。

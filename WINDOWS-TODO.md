@@ -2,11 +2,11 @@
 
 ## 先跑界面回归
 
-在 Windows 上用能访问私有仓库的 Gitee 账号拉取代码。已克隆的工作区从仓库根目录执行第三行起的命令。需要 Git、Node.js 22（含 npm）和本机 Chrome。
+在 Windows 上用能访问该仓库的 GitHub 账号拉取代码。已克隆的工作区从仓库根目录执行第三行起的命令。需要 Git、Node.js 22（含 npm）和本机 Chrome。
 
 ```powershell
-git clone -b main https://gitee.com/longhan07/echo-agent.git
-Set-Location echo-agent
+git clone -b main https://github.com/ghlonghan007/EchoDesk.git
+Set-Location EchoDesk
 git rev-parse HEAD
 npm.cmd --prefix tests ci --ignore-scripts
 $env:ECHO_SCREENSHOTS = (New-Item -ItemType Directory -Force target/win-check).FullName
