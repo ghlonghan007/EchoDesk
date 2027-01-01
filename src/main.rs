@@ -1,7 +1,10 @@
 mod browser_automation;
 mod chrome;
 mod engine;
+mod live;
 mod mcp;
+mod memory;
+mod model;
 mod preview;
 mod recording;
 mod service;
@@ -83,6 +86,7 @@ async fn ensure_service() -> Result<(), String> {
     }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut child = Command::new(exe)
+        .env_remove("ECHO_MODEL_API_KEY")
         .arg("--serve")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -104,10 +108,23 @@ async fn ensure_service() -> Result<(), String> {
     ))
 }
 #[tauri::command]
-async fn bootstrap() -> Result<Value, String> {
+async fn bootstrap(
+    window: tauri::WebviewWindow,
+    models: tauri::State<'_, model::Service>,
+) -> Result<Value, String> {
     ensure_service().await?;
     let mut boot = call(json!({"cmd":"bootstrap"})).await?;
+    boot["agentMemory"] = json!(true);
+    if window.label() == "main" {
+        boot["modelService"] = models.status();
+    }
     boot["taskProfile"] = json!(address());
+    if let Some(dir) = std::env::var_os("ECHO_DATA_DIR") {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut hash = DefaultHasher::new();
+        dir.hash(&mut hash);
+        boot["taskProfile"] = json!(format!("{}-{:x}", address(), hash.finish()));
+    }
     Ok(boot)
 }
 #[tauri::command]
@@ -338,7 +355,9 @@ fn main() {
         }
     }
     tauri::Builder::default()
+        .manage(model::Service::from_env())
         .manage(mcp::Agent::default())
+        .manage(live::Live::default())
         .manage(recording::Recorder::default())
         .manage(preview::Sharing::default())
         .manage(chrome::Chrome::default())
@@ -360,11 +379,14 @@ fn main() {
                 }
             }
             if w.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                w.state::<live::Live>().close();
                 w.app_handle().exit(0)
             }
         })
         .invoke_handler(tauri::generate_handler![
             bootstrap,
+            memory::agent_memory,
+            model::model_service,
             snapshot,
             change,
             switch_window,
@@ -373,6 +395,8 @@ fn main() {
             window_capture::native_window,
             window_capture::native_frame,
             window_capture::native_control,
+            live::open_live_copilot,
+            live::live_workspace,
             chrome::open_chrome,
             chrome::pair_chrome,
             chrome::reveal_extension,

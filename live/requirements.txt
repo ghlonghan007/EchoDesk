@@ -1,0 +1,8 @@
+numpy==2.6.0
+pyobjc-core==13.1
+pyobjc-framework-cocoa==13.1
+pyobjc-framework-coreml==13.1
+pyobjc-framework-quartz==13.1
+pyobjc-framework-vision==13.1
+sherpa-onnx==2.0.4
+sherpa-onnx-core==2.0.4

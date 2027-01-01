@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('fs')
 const read=file=>fs.readFileSync(require('node:path').join(__dirname,'../ui',file),'utf8')
-const src=read('client.js')+'\n'+read('agent-flow.js')+'\n'+read('task.js')+'\n'+read('replay.js')+'\n'+read('workspace.js')
+const src=read('client.js')+'\n'+read('agent-flow.js')+'\n'+read('task.js')+'\n'+read('replay.js')+'\n'+read('memory.js')+'\n'+read('session.js')+'\n'+read('model.js')+'\n'+read('agent-config.js')+'\n'+read('workspace.js')
 const el={classList:{add(){},remove(){}},focus(){},remove(){},scrollIntoView(){},style:{},showModal(){this.open=true},close(){this.open=false},innerHTML:'',scrollTop:0}
 const document={querySelector:()=>el,addEventListener(){}}
 const samplesTest=require('../src/examples.json')

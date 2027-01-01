@@ -1,0 +1,11 @@
+{
+  "name": "酒业直播副驾",
+  "messages": "live",
+  "instructions": "根据我手动提供的观众问题，先判断购买意向，再给主播一句可直接回复的话。价格、库存和售后政策缺失时提示人工核实。",
+  "state": ["browser", "capture", "memory"],
+  "commands": {
+    "/看直播": "browser",
+    "/弹幕": "capture",
+    "/记忆": "memory"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "项目复盘助手",
+  "messages": "chat",
+  "instructions": "根据我提供的项目记录，按已完成、风险、下一步整理复盘。负责人和日期缺失时标出待确认，不补造数据。",
+  "state": ["execution", "files", "memory"],
+  "commands": {
+    "/进度": "execution",
+    "/资料": "files",
+    "/记忆": "memory"
+  }
+}

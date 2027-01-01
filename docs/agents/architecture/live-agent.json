@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "name": "酒业直播副驾",
+  "instructions": "仅给主播提供本地提词。投诉交由人工，未核实的信息不能承诺。",
+  "instances": [
+    {"id":"room","type":"echo.douyin","version":"1.0.0","config":{"scope":"selectedRoom","lease":"workspaceExclusive"}},
+    {"id":"source","type":"echo.comments","version":"1.0.0","config":{"start":"manual","maskNumbers":true}},
+    {"id":"triage","type":"echo.triage","version":"1.0.0","config":{"manualTopics":["投诉","破损","退款"]}},
+    {"id":"counter","type":"echo.repeat","version":"1.0.0","config":{"windowSec":30,"threshold":3,"strategy":"sameText"}},
+    {"id":"queue","type":"echo.cues","version":"1.0.0","config":{"capacity":100,"delivery":"localOnly"}}
+  ],
+  "bindings": [
+    {"from":"room.activeRoom","to":"source.room"},
+    {"from":"source.comment","to":"triage.comment"},
+    {"from":"triage.normal","to":"counter.question"},
+    {"from":"triage.urgent","to":"queue.manual"},
+    {"from":"counter.repeated","to":"queue.suggestion"}
+  ],
+  "views": [
+    {"id":"chat","type":"chat","slot":"main","bind":"session.messages"},
+    {"id":"preview","type":"browserPreview","slot":"right.top","bind":"room.page"},
+    {"id":"full","type":"browserTab","slot":"tab","bind":"room.page"},
+    {"id":"list","type":"cueList","slot":"right.bottom","bind":"queue.items"}
+  ],
+  "commands": [
+    {"trigger":"preview.click","action":"ui.focus","target":"full"},
+    {"trigger":"chat./提词","action":"ui.focus","target":"list"},
+    {"trigger":"user.start","action":"source.start","requires":"roomConsent"}
+  ],
+  "requests": ["douyin.navigate","comments.read"],
+  "retention": {"comments":"memoryOnly","cues":"roomEpoch"},
+  "externalData": []
+}

@@ -1,0 +1,21 @@
+.acList{margin:14px 0 26px;display:grid;gap:9px}
+.acRow{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:12px;padding:5px 9px}
+.acRow>button:first-child{flex:1;min-width:0;justify-content:start;padding:9px;gap:12px;overflow-wrap:anywhere}
+.acRow small{display:block;margin-top:4px;color:var(--mut)}
+#acForm .acFields:not([hidden]){display:grid;gap:14px}
+#acForm select{background:white;color:inherit;border:1px solid var(--edge);border-radius:8px;padding:8px}
+#acForm #acPrompt{min-height:80px;height:94px}
+#acForm #acJson{font:13px/1.6 ui-monospace,monospace;min-height:240px}
+#acOptions,#acOptions label{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#acOptions label{padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+#acOptions label:has(:checked){color:#146551;background:#f0f8f3;border-color:#acd7c6}
+#acOptions input{margin:0;width:auto;accent-color:#166954}
+.side-nav{overflow-y:auto}.side-nav .nav{overflow-wrap:anywhere}
+.lvPrimary,.lvExtra{flex:1;min-height:0}
+.acSwitch{display:flex;gap:3px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:7px}
+.acSwitch button{font-size:12px;color:var(--mut)}
+.acSwitch [aria-pressed=true]{background:#e5f2ea;color:#155e46;font-weight:600}
+.acRow>button:first-child span{min-width:0;overflow-wrap:anywhere}
+.acRow>button:first-child svg{flex-shrink:0}
+.blank p{overflow-wrap:anywhere;max-height:10em;overflow:auto}
+.acRow>.link{font-size:12px;color:var(--mut);padding:5px}

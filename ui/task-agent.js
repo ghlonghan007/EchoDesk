@@ -22,8 +22,10 @@ function taskAgent(){
   await wait(550)
   return result
  }
- async function run(spec){
-  emit('RUN_STARTED')
+ async function run(spec,context){
+  // The deterministic runner reports context availability. Notes are never tool arguments.
+  const loaded=context?{notes:context.notes.length,recent:context.recent.length,truncated:context.truncated}:null
+  emit('RUN_STARTED',{loaded})
   let summary
   if(spec.kind==='report'||spec.kind==='sheet'){
    await step('打开工作簿副本','openSheet')
@@ -56,7 +58,7 @@ function taskAgent(){
   if(data.type==='start'&&!runId){
    runId=data.runId
    threadId=data.threadId
-   run(data.spec).catch(e=>emit('RUN_ERROR',{message:e.message||'执行失败'}))
+   run(data.spec,data.context).catch(e=>emit('RUN_ERROR',{message:e.message||'执行失败'}))
   }else if(data.type==='pause')paused=true
   else if(data.type==='resume'){paused=false;wake?.();wake=null}
   else if(data.type==='reply'&&pending?.callId===data.callId){

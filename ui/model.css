@@ -1,0 +1,19 @@
+.model-form{display:flex;flex-direction:column;gap:14px}
+.model-form label{display:grid;gap:5px;font-weight:500}
+.model-form small{font-size:12px;color:#606660;line-height:1.7;overflow-wrap:anywhere}
+.model-form input,.model-form textarea{width:100%;border:1px solid var(--edge);border-radius:8px;padding:9px 11px;line-height:1.55;font-weight:400}
+.model-form textarea{min-height:160px;resize:vertical}
+.model-form input:focus,.model-form textarea:focus{border-color:#168764;box-shadow:0 0 0 2px #15795c22}
+.model-form [role=alert]{color:#a44430}
+.model-form [role=alert]:empty{display:none}
+.model-reply .request{white-space:pre-wrap;overflow-wrap:anywhere}
+.model-reply .link{font-size:12px;color:var(--mut)}
+.compose .chooser.at-end{max-height:min(50vh,370px);overflow-y:auto}
+.compose .pick .cut{max-width:min(180px,16vw)}
+.session-tip,.session-summary{max-width:640px;margin:14px auto;font-size:12px;line-height:1.6;color:#656963}
+.session-tip{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;background:#f4f6f4;padding:9px 12px;border-radius:9px}
+.session-tip .link,.session-summary .link{font-size:12px;color:#16725a}
+.session-tip .link:last-child{color:var(--mut)}
+.session-summary{padding:10px 0;border-top:1px solid var(--line)}
+.session-summary summary{cursor:pointer;user-select:none}
+.session-summary .mem-text{font-size:13px}

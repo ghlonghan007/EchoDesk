@@ -1,0 +1,17 @@
+embedded Chromium 156.0.8078.49
+room channel status 101
+Room 学而思官方旗舰店的抖音直播间 - 抖音直播 199222447458
+page [ 1840, 730, 'visible', true, 0 ]
+muted at entry false 本地转录中
+indices 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17
+0 [ true, '本地转录中', 15, 15, '本场权益', '助播中 · 本地规则 · 不自动发言' ]
+indices 3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19
+5 [ true, '本地转录中', 38, 17, '本场权益', '助播中 · 本地规则 · 不自动发言' ]
+indices 6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22
+10 [ true, '本地转录中', 79, 20, '本场权益', '助播中 · 本地规则 · 不自动发言' ]
+indices 7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23
+15 [ true, '本地转录中', 123, 21, '本场权益', '助播中 · 本地规则 · 不自动发言' ]
+VERIFICATION {"chars":111,"messages":23,"expected":23,"matched":23,"mid":19,"pinned":true,"topic":"本场权益","stopped":true,"spurious":0}
+Speaker labels on final segments [ '1', '1', '1', '1' ]
+PASS · speaker rename and downloaded transcript file
+PASS · review, escalation, session isolation, stop on navigation

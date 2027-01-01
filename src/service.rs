@@ -16,6 +16,15 @@ use std::{
     time::Duration,
 };
 
+pub(crate) fn data_dir() -> Result<PathBuf, &'static str> {
+    Ok(match std::env::var_os("ECHO_DATA_DIR") {
+        Some(p) => PathBuf::from(p),
+        None => dirs::data_dir()
+            .ok_or("找不到应用数据目录")?
+            .join("dev.echo.agent.preview"),
+    })
+}
+
 pub fn address() -> &'static str {
     if std::env::var_os("ECHO_DATA_DIR").is_some() && std::env::var_os("ECHO_ISOLATED").is_some() {
         "127.0.0.1:17875"
@@ -42,12 +51,7 @@ struct Store {
 }
 impl Store {
     fn load() -> Result<Self, Box<dyn std::error::Error>> {
-        let dir = match std::env::var_os("ECHO_DATA_DIR") {
-            Some(p) => PathBuf::from(p),
-            None => dirs::data_dir()
-                .ok_or("找不到应用数据目录")?
-                .join("dev.echo.agent.preview"),
-        };
+        let dir = data_dir()?;
         fs::create_dir_all(&dir)?;
         let path = dir.join("tasks-web-v1.json");
         let legacy = dir.join("tasks-v1.json");

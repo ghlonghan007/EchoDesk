@@ -3,8 +3,9 @@
   "private": true,
   "scripts": {
     "test": "npm run unit && npm run ui",
+    "live-workspace": "cd .. && node tests/live_agent.cjs && node tests/live_audio.cjs && node tests/live_comments.cjs && node tests/e2e/live_workspace.cjs && node tests/e2e/live_room_worker.cjs && node tests/e2e/live_pointer.cjs && node tests/e2e/live_navigation.cjs",
     "unit": "node --test browser_steps.cjs native_window.cjs recorder.cjs studio.cjs window_cast.cjs workspace.cjs",
-    "ui": "node e2e/chat_tasks.cjs && node e2e/pip_interface.cjs"
+    "ui": "node e2e/agent_config.cjs && node e2e/chat_tasks.cjs && node e2e/memory.cjs && node e2e/model.cjs && node e2e/session.cjs && node e2e/pip_interface.cjs"
   },
   "devDependencies": {
     "fflate": "0.8.4",

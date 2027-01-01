@@ -1,0 +1,60 @@
+// From the Echo source tree, run node docs/agents/architecture/verify.cjs
+const {chromium}=require('../../../tests/node_modules/playwright')
+const assert=require('node:assert/strict')
+const {pathToFileURL}=require('node:url')
+const path=require('node:path')
+;(async()=>{
+ const browser=await chromium.launch({channel:'chrome',headless:true})
+ try{
+  const p=await browser.newPage({viewport:{width:1390,height:940}})
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  await p.route(/^https?:/,r=>{errors.push(r.request().url());return r.abort()})
+  await p.goto(pathToFileURL(path.join(__dirname,'index.html')).href)
+  const show=id=>p.locator('#'+id).textContent()
+  const set=(id,n)=>p.locator('#'+id).evaluate((el,n)=>{el.value=n;el.dispatchEvent(new Event('input'))},n)
+  assert.deepEqual(JSON.parse(await show('config')),require('./live-agent.json'))
+  const contract=require('./component.json')
+  for(const example of contract.examples){
+   const triggers=await p.evaluate(seconds=>{
+    const saved=sample.splice(0,sample.length,...seconds.map(t=>[t,'测试问题']))
+    const result=trial(initial,[],false).items.map(e=>e.t)
+    sample.splice(0,sample.length,...saved)
+    return result
+   },example.seconds)
+   assert.deepEqual(triggers,example.expectedTriggers)
+  }
+  assert.equal(await show('manual'),'1')
+  assert.equal(await show('suggest'),'1')
+  if(process.env.ECHO_SCREENSHOTS)await p.screenshot({path:path.resolve(process.env.ECHO_SCREENSHOTS,'design.png'),fullPage:true})
+  await p.check('#confirm');await p.click('#approve')
+  assert.match(await show('stamp'),/已核对/)
+  await p.selectOption('#position','tab')
+  assert(await p.isDisabled('#approve'))
+  assert(!await p.isChecked('#confirm'))
+  assert.equal(await show('suggest'),'1')
+  await set('threshold',2)
+  assert.equal(await show('suggest'),'2')
+  await p.selectOption('#strategy','fixed')
+  assert.equal(await show('suggest'),'1')
+  assert.equal(JSON.parse(await show('config')).instances[3].type,'echo.repeatFixed')
+  await set('threshold',4)
+  assert.match(await show('checksResult'),/未通过/)
+  assert(await p.isDisabled('#confirm'))
+  await p.uncheck('#room')
+  assert.match(await show('status'),/缺少来自浏览器/)
+  assert.deepEqual(JSON.parse(await show('config')).requests,['comments.read'])
+  await p.click('#reset')
+  await set('period',15)
+  assert.equal(await show('suggest'),'0')
+  assert.equal(await show('manual'),'1')
+  await p.click('#reset')
+  assert.deepEqual(JSON.parse(await show('config')),require('./live-agent.json'))
+  for(const width of [390,820,1080,1360]){
+   await p.setViewportSize({width,height:820})
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  }
+  assert.deepEqual(errors,[])
+  console.log('PASS · offline, manifest examples, scope changes, replay, binding checks, component replacement, approval invalidation, reset, four widths')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

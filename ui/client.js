@@ -56,8 +56,11 @@ function switchTo(admin,id=null){return invoke('switch_window',{admin,id})}
 async function init(){
  const boot=await invoke('bootstrap')
  admin=boot.admin; samples=boot.samples
+ if(!admin&&boot.modelService&&typeof modelUI!=='undefined')modelUI.settings=boot.modelService
+ if(!admin&&typeof loadProfiles==='function')loadProfiles(boot.taskProfile)
  if(!admin&&typeof restoreTaskRuns==="function")restoreTaskRuns(boot.taskProfile)
  await sync()
+ if(!admin&&boot.agentMemory&&typeof initMemory==='function'){initMemory();render()}
  let lost=false
  setInterval(async()=>{
   try{await sync();if(lost){lost=false;notify('已重新连接本机服务')}}

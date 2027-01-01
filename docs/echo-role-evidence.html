@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Echo · 岗位需求与产品功能</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7f6;color:#142b29;font:15px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1160px;margin:auto;padding:42px 28px}header{display:flex;justify-content:space-between;align-items:center;color:#166453;font-weight:600;font-size:13px}
+h1{font-size:clamp(24px,3.6vw,38px);letter-spacing:-1px;line-height:1.32;margin:19px 0 10px}
+p{margin:6px 0;color:#4c625e}button{font:inherit;color:inherit;cursor:pointer;border:1px solid #d6dfdb;background:white;border-radius:10px;padding:8px 13px;text-align:left}button:hover{border-color:#126a56}button:focus-visible,summary:focus-visible{outline:3px solid #cb8437}button[aria-pressed=true]{color:white;background:#126450;border-color:#126450}
+.filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:23px 0 15px}.filters b{display:block;font-size:21px;font-weight:620;line-height:1.4}.filters span{font-size:13px}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 10px}.bar strong{margin-right:auto}.bar button{padding:4px 10px;font-size:13px}
+.panel{background:white;border:1px solid #dbe4df;border-radius:14px;overflow:hidden}
+details+details{border-top:1px solid #e7ece9}summary{display:grid;grid-template-columns:28px minmax(188px,24%) 1fr 18px;gap:10px;align-items:center;padding:14px 18px;cursor:pointer}summary::-webkit-details-marker{display:none}
+summary:hover,details[open] summary{background:#f6faf8}summary:after{content:'＋';color:#3b7462}details[open] summary:after{content:'−'}small{color:#59736d;font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}.chips span{font-size:12px;border-radius:5px;background:#eef4f1;color:#335f53;padding:1px 7px}.chips span.on{background:#cef1dd;color:#134836}
+.detail{padding:12px 50px 20px;display:grid;gap:10px;grid-template-columns:1fr 1fr}.detail small{grid-column:1/-1}.detail p{font-size:14px}.detail b{color:#125a4b}
+footer{padding-top:20px;font-size:13px}#empty{padding:20px}.cap{font-size:13px}
+@media(max-width:800px){main{padding:20px 14px}.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters span{font-size:12px}summary{grid-template-columns:22px 1fr 18px;padding:10px}.chips{grid-area:2/2/3/4}.detail{padding:12px;grid-template-columns:1fr}header{font-size:12px}}
+</style>
+<main><header><span>ECHO　/　产品规划</span><span>本机样本　·　2026.12</span></header>
+<h1>哪些岗位同时需要检索、工具和工作流？</h1>
+<p>在 15 组相关岗位中，有 7 组同时提及这三类能力。建议先用一份真实结构的脱敏销售表，验证规则检索、工具计算和人工核对。</p>
+<p class="cap">点击能力可叠加筛选，数字为该能力在全部 15 组中的提及组数。展开岗位可看证据和功能建议。</p>
+<div class="filters"></div>
+<div class="bar"><strong aria-live="polite" id="count"></strong><button id="combo">检索 ＋ 工具 ＋ 工作流</button><button id="clear">清空筛选</button></div>
+<div class="panel" id="list"></div>
+<footer><p>按职位链接去重，选取 18 条与 AI 应用有关的岗位文本，合并 3 对相似文案。计入加分项和可选方向，每组每项至多一次。筛选结果不代表岗位总量或企业采购需求。</p>
+<p>工作流仅计业务编排或任务拆解。权限与人工介入分别计算。未提及表示本次文本没有直接证据。来源文件位于本机 .boss-local，未嵌入原始职位、联系人或投递数据。</p></footer></main>
+<script>
+const tags={"K": "知识库或检索", "T": "工具调用、MCP 或 Skill", "W": "任务拆解或工作流", "M": "明确提到 MCP", "C": "上下文、记忆或多轮", "E": "评测或可观测性", "D": "子 Agent 或多智能体", "H": "人工介入", "A": "权限或审计", "P": "Windows 桌面自动化"},groups=[["智能运维与告警分析", "0001-jd-0 1202-jd-4", "KTWMCH", "监控数据与拓扑进入上下文，Agent 经 Skill 和工具查证告警。", "用只读告警查询接入第二个业务场景，证据不足时转人工。"], ["企业 BI 应用", "1020-inspect 1230-inspect1", "KTWEHA", "要求检索、结构化输出、工具、人工复核，并关注事实依据、时延和成本。", "日报给出计算明细、依据和待核项，每个数字能回到原始行。"], ["装企现场交付", "1108-jd-0", "", "从现场 Excel 和纸质单据发现问题，重视实际采用和复用。", "让业务用户用自己的脱敏文件完成一次交付，记录耗时与人工修改。"], ["Agent 产品支持", "1149-jd-11", "KTMC", "要求熟悉 MCP、Skill、Memory 和知识库，工作重心为排障和 SOP。", "错误按缺授权、目标改变、格式不符分类，回放可定位失败步骤。"], ["Agent 框架与工具", "1149-jd-3", "TWMCEDA", "强调工具接入、规划、记忆、协同、权限控制、错误恢复和评测。", "子任务只能调用获批工具，设置步数上限和可恢复检查点。"], ["语音与机器人应用", "1727-jd-0", "KEAP", "知识库、校验和权限用于业务应用。Windows UIA 与时延评测列为加分项。", "保留 Windows 后台操作实测，单独记录前台焦点、光标与输入。"], ["办公智能体助理开发", "2030-jd-1", "KTWC", "涉及知识问答、对话记忆、工具调用、任务拆解及多轮澄清。", "缺少日期或工作表时只追问缺失字段，并回填原表单。"], ["测试工具平台", "2030-jd-2 2030-jd-7", "KTWC", "同一招聘模板的 AI 方向列出任务拆解、工具编排、多轮和检索。AI 为可选方向。", "把一次失败运行保存为脱敏回归样例，工具用测试替身。"], ["Java 智能体平台", "2030-jd-4", "KTWMCEDH", "强调运行时、工具、上下文、子任务、人工介入、检索溯源和评测。", "定义一个带版本的 Skill，追踪任务成功、耗时与失败步骤。"], ["大模型 API 与知识库", "2030-jd-6", "K", "接入模型 API，参与知识库建设和业务流程自动化。", "模型提取意图和参数，确定性工具计算和校验。"], ["多端数据管控", "2320-jd-3", "KWD", "在多智能体产品内编排业务流程，维护向量检索并注入知识。", "把命中规则和工具结果分别展示，避免混淆依据与计算。"], ["FDE 现场应用", "ff-1134", "KTWM", "业务访谈、对接现有系统、试点采用和复用。MCP 仅为可选实践之一。", "先支持一份现成工作簿，再按真实流程补浏览器取数。"], ["全栈业务交付", "ff-1155", "K", "业务全栈交付包含模型、Prompt 编排与检索。", "以可重复运行的任务、输出副本和验收证据完成交付。"], ["租赁业务 Agent", "ff-agent-1228", "KTWMD", "租赁应用中的知识检索、工具工作流及复用 Skill。多 Agent 列为加分项。", "把企业规则、参数和工具权限打包为可复用版本，避免复制整段聊天。"], ["轨道交通运维", "ff1200", "", "轨道交通数据采集、清洗、存储、计算和可视化。", "清洗与计算使用代码，界面展示异常和处理依据。"]],selected=new Set()
+const filters=document.querySelector('.filters')
+for(const [k,label] of Object.entries(tags)){
+ const btn=document.createElement('button')
+ btn.innerHTML='<span>'+label+'</span><b>'+groups.filter(g=>g[2].includes(k)).length+' / 15</b>'
+ btn.dataset.key=k
+ btn.onclick=()=>{selected.has(k)?selected.delete(k):selected.add(k);render()}
+ filters.appendChild(btn)
+}
+function render(){
+ for(const btn of filters.children)btn.setAttribute('aria-pressed',String(selected.has(btn.dataset.key)))
+ const html=[]
+ groups.forEach(([name,files,keys,evidence,plan],i)=>{
+  if(![...selected].every(k=>keys.includes(k)))return
+  const chips=Object.keys(tags).filter(k=>keys.includes(k)).map(k=>'<span class="'+(selected.has(k)?'on':'')+'">'+tags[k]+'</span>').join('')
+  html.push('<details><summary><small>'+String(i+1).padStart(2,'0')+'</small><b>'+name+'</b><div class="chips">'+(chips||'<small>另有现场交付或数据处理要求</small>')+'</div></summary><div class="detail"><div><b>岗位提及</b><p>'+evidence+'</p></div><div><b>Echo 可以做什么</b><p>'+plan+'</p></div><small>本地来源　'+files.split(' ').map(f=>f+'.json').join('　·　')+'</small></div></details>')
+ })
+ document.querySelector('#count').textContent='符合筛选的岗位组　'+html.length+' / '+groups.length
+ document.querySelector('#list').innerHTML=html.join('')||'<div id="empty">没有同时提及这些能力的岗位组，请减少一个筛选条件。</div>'
+}
+document.querySelector('#clear').onclick=()=>{selected.clear();render()}
+document.querySelector('#combo').onclick=()=>{selected.clear();for(const k of 'KTW')selected.add(k);render()}
+render()
+</script></html>

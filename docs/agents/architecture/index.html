@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo · Agent 设计评审</title>
+<style>
+*{box-sizing:border-box}body{--ink:#142e32;--muted:#5b7176;--line:#d7e1de;--mint:#006b56;background:#f4f6f3;color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;margin:0}button,select,input{font:inherit;accent-color:var(--mint)}button,select{color:inherit;cursor:pointer;background:white;border:1px solid var(--line);border-radius:8px;padding:7px 13px}button:hover{border-color:var(--mint)}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #7bccbc}header{background:#102f33;color:#f4faf7}header>div,main{width:min(1180px,94%);margin:auto}header>div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header>div{min-height:62px}header strong{font-size:19px;letter-spacing:.03em}header small{color:#a7c6bf}header a{color:#c7eae2;text-decoration:none;margin-left:18px}main{padding:28px 0 40px}h1,h2,h3,p{margin:0}h1{font-size:28px;letter-spacing:-.04em}h2{font-size:17px}h3{font-size:14px}small,.muted{color:var(--muted);font-size:12px}.intro{margin-bottom:20px}.intro p{color:var(--muted)}.cta{background:var(--mint);color:white;border-color:var(--mint);font-weight:600}.tag{display:inline-block;border-radius:5px;color:#12604e;background:#e2f3ec;font-size:12px;padding:3px 9px}section,aside{border-radius:14px;border:1px solid var(--line);background:white;min-width:0}.architecture{padding:20px 24px;margin-bottom:18px;background:#fbfcfb}.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:26px;margin-top:15px}.steps div{border-top:2px solid #9fbcb2;position:relative;padding-top:9px}.steps div:after{content:'→';color:#739f96;position:absolute;top:-16px;right:-20px}.steps div:last-child:after{display:none}.steps b{display:block}.steps small{display:block;line-height:1.5;margin-top:4px}.steps em{font:12px ui-monospace,monospace;color:var(--mint);margin-right:7px} .grid{display:grid;grid-template-columns:285px minmax(0,1fr) 292px;gap:16px;align-items:start}.pad{padding:19px}.divider{border-top:1px solid #e5ebe8;margin:16px 0}label.check{display:flex;gap:9px;align-items:center;padding:8px 0;cursor:pointer}label.check input{width:16px;height:16px;margin:0}label.check span{flex:1}label.check small{display:block}input[type=range],select{width:100%}input[type=range]{margin:9px 0 14px}output{color:var(--mint);font-weight:600}.nodes{padding:18px 0 5px;display:flex;align-items:center;justify-content:center;gap:5px}.node{padding:10px 5px;min-width:0;text-align:center;flex:1;background:#eef5f3;border-radius:7px;color:#185a50;font-size:13px;font-weight:550}.node.off{background:#f3f4f4;color:#82918e;text-decoration:line-through}.nodes i{color:#76978d;font-style:normal}.hint{border-left:2px solid #92b9ac;padding-left:9px;font-size:12px;color:#526f69;margin:7px 0 16px}.pane{border:1px solid var(--line);border-radius:11px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr}.pane>div{padding:12px;min-width:0}.pane>div+div{border-left:1px solid var(--line);background:#f7faf8}.pane h3{margin-bottom:12px}.bubble{margin:6px 0;padding:9px 11px;background:#edf3f2;border-radius:3px 11px 11px 11px;font-size:13px}.bubble.me{background:#13594f;color:white;border-radius:11px 3px 11px 11px}.cue{font-size:12px;padding:9px;background:white;border:1px solid var(--line);border-radius:8px;margin:6px 0}.cue b{display:block;color:var(--mint)}.warn b,.warn{color:#984315}.warn{background:#fff4e7}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:13px 0}.stats div{background:#f3f6f4;border-radius:10px;padding:10px 12px}.stats b{display:block;font-size:23px;font-variant-numeric:tabular-nums}.log{display:grid;grid-template-columns:37px minmax(0,1fr) auto;gap:7px;padding:7px 0;border-bottom:1px solid #edf0ee;align-items:center;font-size:12px}.log time{font:11px ui-monospace,monospace;color:#57746e}.log strong{font-weight:500;color:var(--mint)}.review{padding:12px;border-radius:9px;background:#eaf6ef;color:#11513f;margin:14px 0;overflow-wrap:anywhere}.review.warn{background:#fff0e1;color:#904016}ul{margin:6px 0 13px;padding-left:19px;font-size:13px}li{margin:4px 0}.full{width:100%;margin-top:8px}.cta.full{padding:10px}.mini{font-size:12px;padding:5px 9px}details{border:1px solid var(--line);background:white;margin-top:16px;border-radius:11px;padding:13px 17px}summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.65 ui-monospace,monospace;background:#142e32;color:#d1f1ea;padding:18px;border-radius:8px;max-height:440px;overflow:auto}.why{font-size:13px;margin-top:12px}.why b{color:#116754}.after{margin-top:16px}#status{font-size:13px}.preview{font-size:12px;color:#4d7169}.warningline{font-size:12px;color:#7b4e23;margin-top:9px}.route{display:block;font-size:12px;font-weight:500;margin-top:5px}#plan{margin-top:8px;font-size:12px}
+@media(max-width:1050px){.grid{grid-template-columns:265px 1fr}.audit{grid-column:1/-1}.steps{gap:22px}.architecture{padding:15px}}@media(max-width:720px){main{padding-top:14px}.grid{display:flex;flex-direction:column}.grid>*{width:100%}.steps{grid-template-columns:1fr;gap:10px}.steps div:after{display:none}.steps small{margin:0}.steps div{border:0;padding:0}.pad{padding:15px}.node{font-size:12px}.nodes{gap:2px}.pane>div{padding:8px}header>div{padding:10px 0}header a{margin:0 15px 0 0}h1{font-size:23px}.intro p{font-size:13px}}
+</style></head>
+<body>
+<header><div><strong>Echo　<span style="font-weight:400;font-size:14px">Agent 架构评审</span></strong><small>离线交互原型　·　不连接账号或模型</small><nav><a href="README.md">设计稿 ↗</a><a href="component.json">组件契约 ↗</a></nav></div></header>
+<main><div class="intro row"><div><h1>酒业直播副驾</h1><p>把重复询价整理成提词，投诉直接交给人工。所有数据留在本机。</p></div><button id="reset">恢复推荐草稿</button></div>
+<section class="architecture"><div class="row"><h2>从业务需求到可运行的 Agent</h2><span class="tag">演示第 2 至 4 步</span></div>
+<div class="steps">
+<div><b><em>01</em>描述目标</b><small>明确输入、边界和验收样本</small></div>
+<div><b><em>02</em>生成草稿</b><small>从已审核目录推荐组件与连接</small></div>
+<div><b><em>03</em>校验与试跑</b><small>核对依赖、参数和数据去向</small></div>
+<div><b><em>04</em>人工审核</b><small>检查实际行为，批准指定版本</small></div>
+<div><b><em>05</em>按版本运行</b><small>在执行动作前检查当前授权</small></div>
+</div></section>
+<div class="grid">
+<aside class="pad"><div class="row"><h2>组件选择</h2><small id="n"></small></div><p class="muted">取消一项，观察哪些连接受到影响。</p>
+<div id="checks"></div>
+<div class="divider"></div>
+<div class="row"><h2>聚合逻辑</h2><small>同一问题</small></div>
+<label for="strategy" class="route">选择兼容组件</label><select id="strategy"><option value="sliding">滑动窗口聚合</option><option value="fixed">固定时段聚合</option></select><p class="muted" id="strategyHelp"></p>
+<div class="row after"><label for="threshold">提醒阈值</label><output id="times"></output></div><input id="threshold" min="2" max="20" value="3" type="range">
+<div class="row"><label for="period">统计窗口</label><output id="seconds"></output></div><input id="period" type="range" min="5" max="300" step="5" value="30">
+<label for="position">提词队列位置</label><select id="position"><option value="right.bottom">右侧下方</option><option value="tab">独立标签</option></select>
+<p class="muted after">改变布局只影响展示位置，不改变事件连接或提醒次数。</p></aside>
+<div><section class="pad"><div class="row"><h2>事件如何流动</h2><span class="tag">本机试跑</span></div><div id="flow" class="nodes"></div>
+<div class="hint">投诉、破损和退款从分类器直接进入人工队列，跳过次数判断。</div>
+<div class="pane"><div><h3>聊天 <small>Messages</small></h3><div class="bubble me">现在该优先回应什么？</div><div class="bubble" id="reply"></div><p class="muted">本机从队列生成摘要。</p></div>
+<div><h3 id="stateTitle">右栏 <small>State</small></h3><div id="queue"></div></div></div>
+<div class="stats"><div><small>样本评论</small><b>6</b></div><div><small>普通提词</small><b id="suggest"></b></div><div><small>交给人工</small><b id="manual"></b></div></div>
+<div class="row"><h3>样本回放</h3><small>按发生时间排序</small></div><div id="trace"></div>
+</section></div>
+<aside class="pad audit"><div class="row"><h2>创建前审核</h2><span class="tag" id="stamp"></span></div>
+<div id="status" class="review" role="status"></div><h3>与推荐草稿相比</h3><ul id="diff"></ul>
+<div class="divider"></div><h3>数据和权限</h3><ul id="access"></ul>
+<h3>业务验收</h3><div class="why" id="checksResult"></div>
+<div class="divider"></div><label class="check"><input type="checkbox" id="confirm"><span>我已核对差异与数据范围</span></label>
+<button class="cta full" id="approve">模拟批准此版本</button>
+<p class="muted after">批准结果仅在本页有效。改动会使审核失效，不会启动浏览器、采集或发布 Agent。</p>
+</aside></div>
+<details><summary>查看当前草稿 JSON　·　v2 设计格式</summary><div id="plan">这份草稿用于架构讨论，当前 Echo 的 v1 编辑器不支持直接导入。</div><pre id="config"></pre></details>
+</main>
+<script type="application/json" id="base">{
+  "schemaVersion": 2,
+  "name": "酒业直播副驾",
+  "instructions": "仅给主播提供本地提词。投诉交由人工，未核实的信息不能承诺。",
+  "instances": [
+    {"id":"room","type":"echo.douyin","version":"1.0.0","config":{"scope":"selectedRoom","lease":"workspaceExclusive"}},
+    {"id":"source","type":"echo.comments","version":"1.0.0","config":{"start":"manual","maskNumbers":true}},
+    {"id":"triage","type":"echo.triage","version":"1.0.0","config":{"manualTopics":["投诉","破损","退款"]}},
+    {"id":"counter","type":"echo.repeat","version":"1.0.0","config":{"windowSec":30,"threshold":3,"strategy":"sameText"}},
+    {"id":"queue","type":"echo.cues","version":"1.0.0","config":{"capacity":100,"delivery":"localOnly"}}
+  ],
+  "bindings": [
+    {"from":"room.activeRoom","to":"source.room"},
+    {"from":"source.comment","to":"triage.comment"},
+    {"from":"triage.normal","to":"counter.question"},
+    {"from":"triage.urgent","to":"queue.manual"},
+    {"from":"counter.repeated","to":"queue.suggestion"}
+  ],
+  "views": [
+    {"id":"chat","type":"chat","slot":"main","bind":"session.messages"},
+    {"id":"preview","type":"browserPreview","slot":"right.top","bind":"room.page"},
+    {"id":"full","type":"browserTab","slot":"tab","bind":"room.page"},
+    {"id":"list","type":"cueList","slot":"right.bottom","bind":"queue.items"}
+  ],
+  "commands": [
+    {"trigger":"preview.click","action":"ui.focus","target":"full"},
+    {"trigger":"chat./提词","action":"ui.focus","target":"list"},
+    {"trigger":"user.start","action":"source.start","requires":"roomConsent"}
+  ],
+  "requests": ["douyin.navigate","comments.read"],
+  "retention": {"comments":"memoryOnly","cues":"roomEpoch"},
+  "externalData": []
+}
+</script>
+<script>
+const $=id=>document.getElementById(id)
+const base=JSON.parse($('base').textContent)
+const parts={room:['浏览器','提供当前直播间'],source:['评论采集','仅在授权后读取并脱敏'],triage:['问题分类','分离普通咨询与投诉'],counter:['重复聚合','统计窗口内同文问题'],queue:['提词队列','显示建议与待人工事项']}
+const sample=[[0,'这款多少钱？'],[6,'包装破损怎么处理？'],[9,'这款多少钱？'],[16,'几天能发货？'],[23,'这款多少钱？'],[31,'几天能发货？']]
+const titles={room:'浏览器',source:'采集',triage:'分类',counter:'聚合',queue:'队列'}
+const initial=base.instances.find(i=>i.id==='counter').config
+const entries=Object.entries(parts)
+$('checks').innerHTML=entries.map(([id,[title,help]])=>'<label class="check"><input type="checkbox" id="'+id+'" checked><span>'+title+'<small>'+help+'</small></span></label>').join('')
+let revision=0
+function trial(cfg,topics,fixed){
+ const windows=new Map(),items=[],log=[]
+ for(const [t,text] of sample){
+  if(topics.some(topic=>text.includes(topic))){
+   items.push({text,t,manual:true});log.push([t,text,'转人工']);continue
+  }
+  const recent=(windows.get(text)||[]).filter(v=>fixed?Math.floor(v/cfg.windowSec)===Math.floor(t/cfg.windowSec):v>t-cfg.windowSec)
+  recent.push(t);windows.set(text,recent)
+  const hit=recent.length===cfg.threshold
+  if(hit)items.push({text,t,manual:false})
+  log.push([t,text,hit?'生成提词':recent.length+' / '+cfg.threshold+' 次'])
+ }
+ return {items,log}
+}
+function refresh(){
+ revision++
+ const spec=JSON.parse(JSON.stringify(base))
+ const active=id=>$(id).checked
+ const cfg=spec.instances.find(i=>i.id==='counter').config
+ cfg.windowSec=Number($('period').value);cfg.threshold=Number($('threshold').value)
+ const fixed=$('strategy').value==='fixed'
+ if(fixed)spec.instances.find(i=>i.id==='counter').type='echo.repeatFixed'
+ $('strategyHelp').textContent=fixed?'从 0 秒起分段统计，跨段重新计数。':'每条新评论到达时向前看一段时间。'
+ const slot=$('position').value
+ spec.views.find(v=>v.id==='list').slot=slot
+ spec.instances=spec.instances.filter(i=>active(i.id))
+ const grants={room:['douyin.navigate','选定的抖音直播间'],source:['comments.read','手动开始后读取评论']}
+ const required=Object.entries(grants).filter(([id])=>active(id)).map(([,info])=>info)
+ spec.requests=required.map(([name])=>name)
+ const diff=[],errors=[]
+ for(const [id,[title]] of entries)if(!active(id))diff.push('移除'+title)
+ for(const edge of spec.bindings){
+  const a=edge.from.split('.')[0],b=edge.to.split('.')[0]
+  if(!active(b))continue
+  if(!active(a))errors.push(parts[b][0]+'缺少来自'+parts[a][0]+'的输入')
+ }
+ if(!active('queue'))errors.push('聊天摘要和提词视图缺少队列')
+ if(!active('room'))errors.push('预览和直播间标签缺少浏览器')
+ if(!active('source'))errors.push('开始采集指令缺少目标组件')
+ if(fixed)diff.push('换用固定时段组件，输入输出类型保持一致')
+ if(cfg.threshold!==initial.threshold)diff.push('阈值从 '+initial.threshold+' 次改为 '+cfg.threshold+' 次')
+ if(cfg.windowSec!==initial.windowSec)diff.push('窗口从 '+initial.windowSec+' 秒改为 '+cfg.windowSec+' 秒')
+ if(slot==='tab')diff.push('提词移动到独立标签')
+ $('n').textContent=spec.instances.length+' / '+entries.length
+ $('times').textContent=cfg.threshold+' 次'
+ $('seconds').textContent=cfg.windowSec+' 秒'
+ $('strategy').disabled=$('threshold').disabled=$('period').disabled=!active('counter')
+ $('flow').innerHTML=entries.map(([id])=>'<div class="node '+(active(id)?'':'off')+'">'+titles[id]+'</div>').join('<i>→</i>')
+ $('stateTitle').innerHTML=(slot==='tab'?'独立标签':'右栏')+' <small>State</small>'
+ const ok=!errors.length
+ const {items,log}=ok?trial(cfg,spec.instances.find(i=>i.id==='triage').config.manualTopics,fixed):{items:[],log:[]}
+ const escalated=items.filter(i=>i.manual),hits=items.length-escalated.length
+ $('manual').textContent=ok?escalated.length:'—';$('suggest').textContent=ok?hits:'—'
+ $('reply').textContent=!ok?'请先修复缺失的连接。':escalated.length+' 条需要人工处理。'+(hits?'另有 '+hits+' 条重复问题可回应。':'暂无重复问题达到阈值。')
+ $('queue').innerHTML=ok?items.map(i=>'<div class="cue '+(i.manual?'warn':'')+'"><b>'+i.t+'s · '+(i.manual?'人工跟进':'建议回应')+'</b>'+i.text+'</div>').join(''):'<small>等待修复后试跑</small>'
+ $('trace').innerHTML=ok?log.map(([t,text,result])=>'<div class="log"><time>'+t+'s</time><span>'+text+'</span><strong>'+result+'</strong></div>').join(''):'<small>连接不完整，未执行试跑。</small>'
+ $('diff').innerHTML=(diff.length?diff:['组件和参数均未修改']).map(v=>'<li>'+v+'</li>').join('')
+ $('access').innerHTML=[...required.map(([,label])=>label),...(active('source')?['原文只在内存中处理']:[]),'无模型外发、无自动回复'].map(v=>'<li>'+v+'</li>').join('')
+ $('config').textContent=JSON.stringify(spec,null,2)
+ $('stamp').textContent='草稿 '+revision
+ const accepted=ok&&escalated.length===1&&items.some(i=>i.text.includes('多少钱'))
+ $('checksResult').textContent=!ok?'待试跑':accepted?'通过 · 投诉及时转人工，重复询价得到提醒。':'未通过 · 当前样本中重复询价未触发提醒。请降低阈值或延长窗口。'
+ $('status').className=accepted?'review':'review warn'
+ $('status').textContent=ok?(accepted?'连接有效，样本通过。请确认这份草稿的行为符合需求。':'连接有效，业务样本未通过。'):errors.join('。')+'。请恢复组件或重新设计连接。'
+ $('confirm').checked=false;$('confirm').disabled=!accepted;$('approve').disabled=true
+}
+for(const [id] of entries)$(id).onchange=refresh
+$('strategy').onchange=$('threshold').oninput=$('period').oninput=$('position').onchange=refresh
+$('confirm').onchange=()=>{$('approve').disabled=!$('confirm').checked||$('confirm').disabled}
+$('approve').onclick=()=>{
+ if(!$('confirm').checked||$('approve').disabled)return
+ $('status').textContent='模拟批准成功。当前定义已在本页标记为通过，后续修改需要重新审核。'
+ $('stamp').textContent='已核对 '+revision
+ $('confirm').disabled=$('approve').disabled=true
+}
+$('reset').onclick=()=>{
+ for(const [id] of entries)$(id).checked=true
+ $('strategy').value='sliding';$('threshold').value=initial.threshold;$('period').value=initial.windowSec;$('position').value='right.bottom';refresh()
+}
+refresh()
+</script>
+</body></html>

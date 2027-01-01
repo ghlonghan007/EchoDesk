@@ -365,6 +365,7 @@ fn launch(urls: &[String]) -> Result<(), String> {
     .find(|p| p.is_file())
     .ok_or("未找到 Google Chrome，请安装到「应用程序」或选择 Echo 浏览器")?;
     let mut child = Command::new(path)
+        .env_remove("ECHO_MODEL_API_KEY")
         .arg("--new-window")
         .args(urls)
         .stdin(Stdio::null())

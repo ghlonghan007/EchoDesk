@@ -1,0 +1,34 @@
+{
+  "type": "echo.repeat",
+  "version": "1.0.0",
+  "kind": "processor",
+  "title": "重复问题聚合",
+  "requires": [],
+  "permissions": [],
+  "inputs": { "question": { "schema": "Question@1", "delivery": "stream", "required": true } },
+  "outputs": { "repeated": { "schema": "RepeatedQuestion@1", "delivery": "stream" } },
+  "state": { "owner": "instance", "schema": "WindowCounts@1", "lifetime": "roomEpoch" },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["windowSec","threshold","strategy"],
+    "properties": {
+      "windowSec": { "type": "integer", "minimum": 5, "maximum": 300, "default": 30 },
+      "threshold": { "type": "integer", "minimum": 2, "maximum": 20, "default": 3 },
+      "strategy": { "enum": ["sameText","byProduct"], "default": "sameText" }
+    }
+  },
+  "behavior": {
+    "clock": "hostMonotonic",
+    "window": "(now-windowSec, now]",
+    "trigger": "crossThreshold",
+    "onEpochChange": "reset",
+    "deduplicateBy": "eventId",
+    "onMissingProduct": "skipAndCount"
+  },
+  "examples": [
+    { "seconds": [0, 9, 23], "expectedTriggers": [23] },
+    { "seconds": [0, 9, 30], "expectedTriggers": [] },
+    { "seconds": [0, 9, 23, 24], "expectedTriggers": [23] }
+  ]
+}

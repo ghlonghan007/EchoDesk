@@ -35,7 +35,7 @@ for(const [item,bytes] of Object.entries(unzipSync(readFileSync(file)))){
     calls.push([n,a])
     if(n==='bootstrap')return {samples,admin:false}
     if(n==='snapshot')return a.revision?{}:{board}
-    if(n==='sheet_demo')return 'demo'
+    if(n==='sheet_demo')return window.holdDemo?new Promise(()=>{}):'demo'
     if(n==='sheet_open')return parts
     if(n==='sheet_export')return 'test.xlsx'
     if(n==='native_window'){
@@ -148,6 +148,8 @@ for(const [item,bytes] of Object.entries(unzipSync(readFileSync(file)))){
   assert.match(await get('#runLog').innerText(),/不可填写/)
   await act('hideRun')
   await command('/task')
+  // Hold the workbook until reload so this run always stops before its first frame.
+  await page.evaluate(()=>{window.holdDemo=true})
   await act('startTask')
   await act('stopRun')
   await state('已停止')
@@ -223,7 +225,11 @@ for(const [item,bytes] of Object.entries(unzipSync(readFileSync(file)))){
   await page.setViewportSize({width:820,height:610})
   await snap('review-compact')
   assert.ok(await get('#reviewScreen').evaluate(el=>el.scrollHeight<=el.clientHeight+1))
-  assert.ok(await get('#reviewSteps').evaluate(el=>el.querySelector('.current').getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom+1))
+  // The resize event updates the scroll position on the next animation frame.
+  await page.waitForFunction(()=>{
+   const el=document.querySelector('#reviewSteps')
+   return el.querySelector('.current').getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom+1
+  },null,{timeout:1500})
   await get('#playRecord').click()
   await choose(5)
   assert.match(await get('#reviewScreen').innerText(),/没有保存画面/)

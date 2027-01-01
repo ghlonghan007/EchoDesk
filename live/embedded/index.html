@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>Echo · 直播副驾</title><link rel="stylesheet" href="desk.css"></head>
+<body>
+<header>
+ <b class="brand"><svg width="25" height="25" viewBox="0 0 28 28"><rect width="28" height="28" rx="8" fill="#83edc9"/><path stroke="#123931" stroke-width="2.5" stroke-linecap="round" d="M6 13v3m4-7v10m4-14v18m4-14v10m4-6v3"/></svg> Echo</b>
+ <button id="back" title="后退" aria-label="后退">←</button><button id="refresh" title="刷新" aria-label="刷新">↻</button>
+ <form id="nav"><input id="address" spellcheck="false" aria-label="抖音网址或直播间号" placeholder="输入抖音网址或直播间号"></form>
+ <button id="home">抖音首页</button><button id="rooms">直播大厅</button><button id="pin">置顶</button>
+</header>
+<main id="panel">
+ <div class="bar"><strong>直播副驾</strong><span class="label">本地 Agent</span>
+ <span id="status" role="status">在上方选择直播间，再点「开始助播」</span>
+ <label id="quality" hidden title="用 SenseVoice 在每段结束时重新识别，临时字幕仍由流式模型生成"><input type="checkbox" id="refine">精识别</label>
+ <time id="clock">00:00</time><button id="report" disabled>复盘</button><button id="save" disabled>导出</button><button id="start" class="primary" disabled>开始助播</button></div>
+ <div id="grid">
+  <section id="cue"><div class="head"><b id="topic">主播提示</b><span id="open"></span><button id="done" disabled>已处理 ✓</button></div>
+   <div id="details"><div id="question">等待本场的观众提问</div><div id="hint">进入直播间后开启播放器声音。副驾只在本机提供建议，不会替你发言。</div></div>
+   <form id="manual"><input id="ask" aria-label="手动提问" placeholder="补一条问题，或输入 /复盘" maxlength="180" autocomplete="off"><button>提问</button></form>
+  </section>
+  <section><div class="head"><b>实时转录</b><span id="voice">未启动</span></div><form id="rename" hidden><input id="alias" maxlength="12" placeholder="主播、助播…" aria-label="说话人名字"><button>确定</button><button type="button" id="cancel">取消</button></form><div id="speech" class="feed"><p>自动识别内嵌播放器的中文语音。</p></div></section>
+  <section><div class="head"><b>弹幕</b><span id="chatState">未连接</span><strong id="count">0</strong></div><div class="feed" id="messages"><p>选择一条评论，让副驾提供回应建议。</p></div></section>
+ </div>
+</main>
+<script src="../rules.js"></script><script src="agent.js"></script><script src="desk.js"></script>
+</body></html>

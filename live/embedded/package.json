@@ -1,0 +1,1 @@
+{"name":"echo-live-agent","productName":"Echo 直播副驾","private":true,"version":"1.0.0","main":"main.cjs","dependencies":{"electron":"45.1.0"}}

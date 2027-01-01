@@ -2,3 +2,7 @@
 /gen/
 /tests/node_modules/
 .DS_Store
+
+/live/embedded/node_modules/
+
+/live/workspace/node_modules/

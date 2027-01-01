@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo · 抖音直播副驾</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="docked" hidden><h1>直播副驾已置顶</h1><p>请保留这个页面，关闭会一并停止采集。</p><button id="restore">收回小窗</button></div><main id="desk">
+<header><div class="brand"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="9" fill="#84efca"/><path stroke="#123931" stroke-width="2.5" stroke-linecap="round" d="M6 13v3m4-7v10m4-14v18m4-14v10m4-6v3"/></svg>Echo</div>
+<span class="muted" id="where">抖音直播副驾</span><div class="spacer"></div>
+<a href="https://www.douyin.com/" target="_blank" rel="noopener noreferrer">抖音 ↗</a>
+<button id="float" title="将副驾放到其他窗口上方">置顶小窗</button>
+<button id="pick" class="primary">选择直播页</button><button id="stop" class="stop" hidden>停止采集</button></header>
+<div id="stage">
+ <video id="video" muted playsinline autoplay hidden></video>
+ <div id="box" hidden><span>弹幕区</span></div>
+ <div id="welcome">
+ <div class="waves" aria-hidden="true"></div><h1>把直播间带进 Echo</h1>
+ <p>先开启抖音播放器声音，再选择直播标签页<br>勾选「同时分享标签页音频」，再框出评论区。</p>
+ <div class="row"><a class="primary" href="https://live.douyin.com/" rel="noopener noreferrer" target="_blank">打开抖音直播 ↗</a><button id="demo">试用样例</button></div>
+ </div>
+ <div id="set" hidden>
+ <svg aria-hidden="true" viewBox="0 0 320 200" width="320" height="200">
+ <defs>
+ <linearGradient id="glass"><stop stop-color="#804e2c"/><stop offset=".22" stop-color="#e9c085"/><stop offset=".48" stop-color="#ae7341"/><stop offset=".9" stop-color="#583621"/><stop offset="1" stop-color="#be8653"/></linearGradient>
+ <linearGradient id="paper"><stop stop-color="#faf0d7"/><stop offset="1" stop-color="#dfc298"/></linearGradient>
+ <g id="btl"><rect x="22" y="9" width="16" height="40" fill="url(#glass)"/><path fill="url(#glass)" d="M22 37 Q22 47 9 54 Q3 58 3 66 V147 Q3 152 8 152 H52 Q57 152 57 147 V66 Q57 58 51 54 Q38 47 38 37Z"/>
+ <rect x="20" y="4" width="20" height="17" rx="2" fill="#912f20"/><rect x="20" y="16" width="20" height="3" fill="#e8c889"/>
+ <rect x="5" y="74" width="50" height="59" fill="url(#paper)"/><path d="M8 78H52M8 129H52" stroke="#a17343"/><text x="30" y="108" text-anchor="middle" fill="#552716" font-size="14" font-family="serif">回声</text></g>
+ </defs>
+ <ellipse cx="160" cy="179" rx="156" ry="13" fill="#160f0c" opacity=".6"/>
+ <path d="M88 62C85 -3 165 -3 165 62" stroke="#c6a46b" stroke-width="3" fill="none"/>
+ <rect x="25" y="43" width="165" height="132" fill="#943829"/><path d="M15 51L25 43V175L15 170Z" fill="#572319"/>
+ <rect x="30" y="48" width="155" height="122" fill="none" stroke="#daa667"/>
+ <circle cx="106" cy="106" r="34" fill="none" stroke="#daa667"/><text x="106" y="114" text-anchor="middle" fill="#f4dbac" font-size="23" font-family="serif">回声</text>
+ <use href="#btl" x="177" y="27"/><use href="#btl" x="239" y="27"/></svg>
+ <div><small>虚构商品　/　双瓶礼盒</small><h2 id="scene">开箱展示</h2><span id="sceneText"></span></div>
+ </div>
+ <div id="badge" hidden>样例演练 · 无真实直播</div>
+</div>
+<div id="tools"><span id="dot"></span><span id="status">等待连接</span><span class="spacer"></span><span id="timer">00:00</span>
+<button id="crop" disabled>框选弹幕</button><button id="save" disabled>导出记录</button></div>
+<div id="soundNote" role="status" hidden></div>
+<div id="notice" role="status" hidden></div>
+<section id="coach">
+<div class="row"><b><svg width="17" height="17" viewBox="0 0 20 20"><path fill="currentColor" d="M9 0Q10 9 19 10Q10 11 9 20Q8 11 0 10Q8 9 9 0Z"/></svg>直播副驾</b><span id="topic">等待提问</span><span class="spacer"></span><button id="resolve" disabled>已处理 ✓</button></div>
+<div id="question">优先显示需要主播跟进的问题</div>
+<div id="suggestion" aria-live="polite">本地规则辅助提词，价格、时效及赠品请核实后再答。</div>
+</section>
+<div id="feeds"><section><div class="heading"><b>实时转录</b><small id="voice">仅标签页声音</small><meter id="level" min="0" max="1" value="0"></meter></div>
+<div class="scroll" id="speech"><p class="empty">主播说话后，这里会显示中文转录。</p></div></section>
+<section><div class="heading"><b>弹幕</b><small id="ocr">尚未框选</small><span class="spacer"></span><span id="count">0</span></div>
+<div class="scroll" id="chat"><p class="empty">框选可见评论区，点选任意一条查看建议。</p></div></section></div>
+<form id="manual"><input id="message" aria-label="补录观众问题" maxlength="180" autocomplete="off" placeholder="漏读了？手动补一条观众问题…"><button>加入副驾</button></form>
+<footer>本机识别 · 不自动发言 · 不保存影音　<span>仅采集获准使用的直播，切换网页前请停止。</span></footer>
+</main><script src="rules.js"></script><script src="app.js"></script></body></html>

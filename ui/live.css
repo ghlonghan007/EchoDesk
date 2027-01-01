@@ -1,0 +1,73 @@
+#liveHost{display:flex;flex:1;min-height:0;overflow:auto;container-type:inline-size}
+.lv{width:100%;min-width:505px;display:grid;grid-template-columns:minmax(0,1fr) clamp(255px,32%,385px);color:#27292c;--mint:#166954;--soft:#eaf5ef}
+.lv [hidden]{display:none!important}
+.lvMain,.lvSide,.lvCapture{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.lvSide{border-left:1px solid var(--line);background:#fafbfb}
+.lvTitle,.lvAddress,.lvActions,.lvFilters,.lvCompose>div{display:flex;gap:9px;align-items:center;flex:none}
+.lvTitle,.lvAddress{height:49px;padding:0 17px}
+.lvTitle b{font-size:14px;font-weight:600}
+.lvLogo{width:28px;height:28px;background:var(--soft);border-radius:9px;color:var(--mint);display:inline-grid;place-items:center}
+.lvBadge{color:var(--mint);font-size:11px;border-radius:5px;background:var(--soft);padding:1px 6px}
+.lv button{padding:5px 8px;line-height:1.4;flex:none}
+.lvMain>.lvTitle>button,.lvIntro button,.lvAddress button,.lvCue button{font-size:12px;border:1px solid var(--line);border-radius:8px;white-space:nowrap}
+.lvChat{flex:1;min-height:0;padding:20px clamp(16px,4cqw,60px);display:flex;flex-direction:column;gap:16px;user-select:text}
+.lvIntro{margin:auto;display:grid;justify-items:start;max-width:440px;gap:12px;padding-bottom:6vh}
+.lvIntro .lvLogo{width:45px;height:45px;border-radius:14px}
+.lvIntro h2{font-size:23px;letter-spacing:-.6px}
+.lvIntro p{line-height:1.85;color:#62676b;font-size:14px}
+.lvIntro>div{display:flex;gap:6px;flex-wrap:wrap}
+.lvMe,.lvReply{font-size:14px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.lvMe{align-self:flex-end;max-width:88%;background:#f1f2f3;border-radius:14px 14px 3px 14px;padding:8px 13px}
+.lvReply:before{content:attr(data-author);display:block;color:var(--mint);font-size:12px;margin-bottom:4px;font-weight:600}
+.lvCompose,.lvCue{margin:0 18px 16px;padding:12px 14px;border-radius:15px;flex:none}
+.lvCompose{border:1px solid #dcdfdf;box-shadow:0 2px 5px #00000008}
+.lvCompose:focus-within{border-color:#87b8ab}
+.lvCompose textarea{width:100%;padding:0;font-size:14px;line-height:1.6}
+.lvCompose>div{justify-content:space-between;color:#777;font-size:11px}
+.lvCompose button{border-radius:100%;background:#242927;color:white;width:30px;height:30px}
+.lvCue{margin-bottom:10px;background:#f1f7f4;border:1px solid #d9ebe0;max-height:155px;overflow:auto;user-select:text;overflow-wrap:anywhere}
+.lvCue.lvAlert{background:#fff5e8;border-color:#fae0c5}
+.lvCue p{margin:4px 0;font-weight:550}.lvHint{color:#49514e;white-space:pre-line}
+.lvPreview,.lvViewport{background:#182021;color:white;position:relative;overflow:hidden;display:grid;place-items:center;aspect-ratio:16/9}
+.lv button.lvPreview{margin:0 14px;padding:0;border-radius:11px;background:linear-gradient(125deg,#182826,#14202a)}
+.lvPreview img,.lvViewport img{position:absolute;width:100%;height:100%;pointer-events:none;inset:0}
+.lvPreview b{position:absolute;right:8px;bottom:8px;background:#141519c9;display:flex;align-items:center;gap:5px;border-radius:7px;font-size:11px;font-weight:500;padding:5px 8px}
+.lv .hasFrame span,.lv :not(.hasFrame)>img:not([src]){display:none}
+.lvRoomNo{font-variant-numeric:tabular-nums}
+.lvActions{padding:10px 14px 0}
+.lvActions label{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}
+.lvActions input{margin:0;accent-color:var(--mint)}
+.lv button.lvStart{background:var(--mint);color:white;flex:1;border-radius:8px;height:34px;font-weight:550}
+.lv button.lvStop{color:#a8392b;background:#ffede9}
+.lvNotice,.lvSignals{padding:8px 14px;font-size:12px;color:var(--mut);overflow-wrap:anywhere}
+.lvNotice.lvError{color:#af4525}
+.lvCapture{margin-top:6px;flex:1;border-top:1px solid var(--line);background:white}
+.lvCapture .lvTitle{height:42px;padding:0 14px}
+.lv time{color:#83898a;font-size:11px;font-variant-numeric:tabular-nums}
+.lvFilters{margin:0 12px 6px;padding:3px;border-radius:9px;background:#f2f3f4;gap:1px}
+.lvFilters button{flex:1;padding:4px 0;font-size:12px;white-space:nowrap;color:#74787b}
+.lvFilters .selected{color:#202623;background:white;box-shadow:0 1px 4px #0001}
+.lvSignals{font-size:11px;padding:3px 14px 7px}
+.lvFeed{flex:1;min-height:0;padding:0 14px 12px;user-select:text}
+.lvFeed:empty:before{content:'开始副驾后，转录和弹幕会显示在这里。';display:block;color:#878e90;font-size:12px;margin:18px 0}
+.lvFeed[data-mode=speech] .messages,.lvFeed[data-mode=messages] .speech{display:none}
+.lvLine{padding:9px 0;border-bottom:1px solid #f0f0f0;overflow-wrap:anywhere}
+.lvLine time{margin-left:7px}
+.lvLine button:first-child{color:#397260;background:#ecf6ee;font-size:11px;opacity:1;padding:1px 5px}
+.lvLine.messages button:first-child{background:#eff3fe;color:#4764a2}
+.lvLine button:last-child,.lvLine p{display:block;width:100%;padding:3px 0;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.lvPartial p{color:#598574}
+.lv:not(.lvRoom) .lvAddress,.lv:not(.lvRoom) .lvStage,.lvRoom .lvPreview,.lvRoom .lvChat,.lvRoom .lvCompose,.lvRoom .lvMain>.lvTitle{display:none}
+.lvAddress{padding:0 12px;gap:5px}
+.lvAddress input,#lvRename input{flex:1;background:#f2f3f4;border-radius:8px;padding:7px 10px;font-size:12px;user-select:text}
+.lvStage{display:flex;align-items:center;justify-content:center;flex:1;min-height:0;background:#121519;container-type:size}
+.lvViewport{width:min(100cqw,177.7778cqh);cursor:pointer;outline:0}
+.lvRoom .lvCue{margin:10px 12px;max-height:120px}
+#lvRename{display:flex;gap:8px;padding:5px}
+@container(max-width:800px){.lv{grid-template-columns:minmax(0,1fr) 228px}.lvBadge,.lvAddress [data-live=back],.lvAddress [data-live=home]{display:none}.lvTitle{padding:0 10px}.lvAddress{padding:0 6px}.lvIntro{padding-bottom:0}.lvCompose,.lvCue{margin:0 8px 8px;padding:9px}.lvCompose>div span{font-size:10px}.lvActions{padding:8px 9px 0}.lvIntro p{font-size:13px}.lvIntro h2{font-size:19px}}
+
+.lvFeed[data-empty]:empty:before{content:attr(data-empty)}
+.lv [data-live=login]{border:1px solid var(--line);background:white}
+.lv:not(.lvRoom) .lvActions:not(:has(.lvStart:not([hidden]))){display:none}
+.lvViewport{touch-action:none}
+.lvModel{white-space:nowrap;display:flex;align-items:center;gap:4px}.lvPrivacy{flex:1}.lvModel input{accent-color:var(--mint)}.lvCompose>div{flex-wrap:wrap}.lvCompose button{margin-left:auto}

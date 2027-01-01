@@ -27,7 +27,7 @@ function restoreTaskRuns(profile){
 }
 function persistRuns(){
  if(!taskStorage)return
- const records=taskRuns.map(({id,owner,kind,title,time,events,phase,result})=>({id,owner,kind,title,time,events,phase,result}))
+ const records=taskRuns.map(({id,owner,agent,session,kind,title,time,events,phase,result})=>({id,owner,agent,session,kind,title,time,events,phase,result}))
  try{localStorage.setItem(taskStorage,JSON.stringify(records))}
  catch{notify('本地空间不足，本次记录仅在当前会话有效')}
 }
@@ -39,13 +39,14 @@ function taskMessage(r){
  const output=exportable(r)&&dockRun!==r?
   '<button class="btn" data-a="exportRun:'+r.id+'">'+I('download',14)+'导出副本</button>':''
  return '<section class="task-reply" id="reply-'+r.id+'"><div class="request">'+esc(r.title)+'</div><div class="row task-author">'+glyph+
- '本地子 Agent'+taskStatus(r)+'</div>'+agentFlow(r)+'<p>'+esc(r.result||r.step||'正在准备任务…')+'</p><div class="row">'+
+ (mem.enabled?esc(agentNames[r.agent]||'Echo')+' · ':'')+'本地子 Agent'+taskStatus(r)+'</div>'+agentFlow(r)+'<p>'+esc(r.result||r.step||'正在准备任务…')+'</p><div class="row">'+
  '<button class="link" data-a="'+(runBusy(r)?'viewRun:':'reviewRun:')+r.id+'">'+(runBusy(r)?'查看执行':'查看回放')+I('right',14)+'</button>'+output+'</div></section>'
 }
 function chatTasks(){
  const form=taskForm?.thread===active
  const replies=taskRuns.filter(r=>r.owner===active).slice(0,10).reverse()
- return replies.map(taskMessage).join('')+(form?renderTaskForm(taskForm):'')
+ const session=currentChat(),turns=session.turns
+ return replies.concat(turns).sort((a,b)=>a.time-b.time).map(t=>t.question!==undefined?modelMessage(t):taskMessage(t)).join('')+sessionInfo(session)+(form?renderTaskForm(taskForm):'')
 }
 function selectedOption(value,label,current){
  return '<option value="'+esc(value)+'" '+(String(current)===String(value)?'selected':'')+'>'+esc(label)+'</option>'
@@ -97,16 +98,16 @@ function renderTaskForm(activity){
   '<label>执行操作<select id="taskKind">'+options+'</select></label>'+fields+
   (f.kind==='report'?'':'<label class="capture-opt"><input type="checkbox" id="saveFrames" '+(f.saveFrames?'checked':'')+'>保存回放画面到本机（可能含敏感信息）</label>')+
   '<small>'+(f.loading?'正在读取…':esc(note))+'</small><div class="form-error" role="alert">'+esc(f.error)+'</div>'+
-  '<div class="bar task-submit"><span class="row">'+I('desk',15)+'本机执行</span><button class="btn primary" data-a="startTask" '+(f.loading||!ready||activeRun||taskClosing?'disabled':'')+'>'+I('play',14)+'开始执行</button></div></section>'
+  '<div class="bar task-submit"><span class="row">'+I('desk',15)+(mem.enabled?(f.session?'继续会话 · '+esc(agentNames[f.agent]):'<select id="taskAgent" aria-label="执行 Agent" '+(profileFor(active)?'disabled':'')+'>'+agentOptions(f.agent)+'</select>'):'本机执行')+'</span><button class="btn primary" data-a="startTask" '+(f.loading||!ready||activeRun||taskClosing?'disabled':'')+'>'+I('play',14)+'开始执行</button></div></section>'
 }
 function scrollToTask(){const root=$('.thread');if(root)root.scrollTop=root.scrollHeight}
-function showTaskForm(title='',kind='report'){
+function showTaskForm(title='',kind='report',resume=null){
  if(activeRun||taskClosing){notify('请先完成或停止当前任务');return}
  if(dockRun)hideRun()
- if(isFile(active))selectTab('new')
+ if(isFile(active)||isLive(active))selectTab('new')
  right=false
  taskForm={type:'ACTIVITY_SNAPSHOT',messageId:'form-'+Date.now(),activityType:'echo.task',thread:active,
-  content:{kind,title:title.slice(0,96),cell:'C2',value:'',tab:0,windows:[],windowKey:'',programs:[],programIndex:'',inputs:{},error:''}}
+  content:{kind,agent:resume?.agent||agentFor(active),session:resume?.session||null,title:title.slice(0,96),cell:'C2',value:'',tab:0,windows:[],windowKey:'',programs:[],programIndex:'',inputs:{},error:''}}
  render()
  scrollToTask()
  if(kind!=='report')setTaskKind(kind)
@@ -169,6 +170,7 @@ document.addEventListener('change',e=>{
  if(t.id==='runControlChoice')return chooseRunControl(t.value)
  if(!f)return
  if(t.id==='saveFrames')f.saveFrames=t.checked
+ if(t.id==='taskAgent'&&!f.session)f.agent=t.value
  if(t.id==='taskKind')setTaskKind(t.value)
  if(t.id==='taskWindow'){f.saveFrames=false;f.windowKey=t.value;refreshTaskForm()}
  if(t.id==='taskFile')loadTaskSheet(t.files[0])
@@ -176,7 +178,7 @@ document.addEventListener('change',e=>{
  if(t.id==='taskProgram'){f.saveFrames=false;f.programIndex=t.value;f.inputs={};refreshTaskForm()}
 })
 
-function startTask(){
+async function startTask(){
  if(!taskForm||taskForm.thread!==active||activeRun||taskClosing)return
  const f=taskForm.content
  if(f.loading||f.fileFailed)return
@@ -185,9 +187,14 @@ function startTask(){
   if(f.kind==='window'&&!f.windowKey)throw Error('请选择目标窗口。')
   const program=f.programs[f.programIndex],steps=programSteps(program,f.inputs)
   if(f.kind==='chrome'&&(!program||!steps.length||steps.some(s=>s.key&&!s.value)))throw Error('请选择程序并填写所需参数。')
+  const form=$('#taskForm')
+  form.inert=true
+  const context=await taskContext(f)
+  form.inert=false
+  if(taskForm?.content!==f||taskForm.thread!==active||activeRun)return
   const worker=createTaskAgent()
   const time=Date.now()
-  const r={id:'r'+time,owner:active,kind:f.kind,title:f.title.trim()||taskKinds[f.kind],time,phase:'starting',result:'',events:[],
+  const r={id:'r'+time,owner:active,agent:f.agent,session:f.session||'r'+time,kind:f.kind,title:f.title.trim()||taskKinds[f.kind],time,phase:'starting',result:'',events:[],
    worker,config:f,steps,preview:'',step:'',index:0}
   activeRun=r
   taskForm=null
@@ -201,7 +208,7 @@ function startTask(){
   logTask(r,'已创建本地子 Agent')
   showRun(r.id)
   scrollToTask()
-  worker.postMessage({type:'start',runId:r.id,threadId:r.owner,spec:{kind:r.kind,cell:f.cell,steps:steps.map(s=>s.label)}})
+  worker.postMessage({type:'start',runId:r.id,threadId:r.session,context,spec:{kind:r.kind,cell:f.cell,steps:steps.map(s=>s.label)}})
   r.watchdog=setTimeout(()=>{if(activeRun===r&&r.phase==='starting')finishRun(r,'failed','子 Agent 启动超时。')},8000)
  }catch(e){f.error=String(e.message||e);refreshTaskForm()}
 }
@@ -304,10 +311,11 @@ function pauseRun(){
  render()
 }
 async function receiveTaskEvent(r,event){
- if(activeRun!==r||event.runId!==r.id||event.threadId!==r.owner)return
+ if(activeRun!==r||event.runId!==r.id||event.threadId!==r.session)return
  if(event.type==='RUN_STARTED'){
   clearTimeout(r.watchdog)
   if(r.phase==='starting')r.phase='running'
+  if(event.loaded)logTask(r,'已加载 '+agentNames[r.agent]+' 身份 · '+event.loaded.notes+' 条记忆 · '+event.loaded.recent+' 次历史'+(event.loaded.truncated?'（已裁剪）':''))
   logTask(r,'开始执行 · '+taskKinds[r.kind])
  }else if(event.type==='STEP_STARTED'){
   r.step=event.stepName
@@ -350,6 +358,7 @@ async function finishRun(r,phase,message){
  interruptToolCall(r,phase)
  r.phase=phase
  r.result=message
+ indexTasks([r])
  if(phase==='taken'&&r.kind==='sheet'&&r.sheet){
   r.focus=r.config.cell
   r.result='已停止自动填写。点右侧单元格可手动修改副本。'

@@ -284,6 +284,12 @@ el('endShare').onclick=el('share').onclick=async()=>{
 }
 el('changePage').onclick=el('emptySource').onclick=()=>showSource()
 el('existing').onclick=()=>navigate('','tabs')
+el('liveCopilot').onclick=async()=>{
+  el('liveCopilot').disabled=true
+  try{await invoke('open_live_copilot');el('urlError').textContent='已在工作空间打开直播副驾。'}
+  catch(e){el('urlError').textContent=String(e)}
+  finally{el('liveCopilot').disabled=false}
+}
 el('pairedTab').onclick=()=>navigate('','paired')
 el('copyPair').onclick=()=>{
  const input=el('pairCode')
